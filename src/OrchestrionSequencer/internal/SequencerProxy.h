@@ -21,6 +21,7 @@
 #include "IOrchestrionSequencer.h"
 #include "IOrchestrionSequencerConfiguration.h"
 #include "IStaffModes.h"
+#include "ITempoMultiplier.h"
 #include "OrchestrionCommon/OrchestrionIoc.h"
 #include "OrchestrionNotation/IOrchestrionNotationInteractionProcessor.h"
 #include "PositionEstimation/PositionTracker.h"
@@ -59,6 +60,7 @@ class SequencerProxy : public IOrchestrionSequencer,
       this};
   dgk::Inject<IOrchestrionSequencerConfiguration> configuration{this};
   dgk::Inject<IStaffModes> staffModes{this};
+  dgk::Inject<ITempoMultiplier> tempoMultiplier{this};
 
 public:
   /** `sequencer` mustn't have been used on the play thread yet. */

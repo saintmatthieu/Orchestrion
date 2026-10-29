@@ -23,6 +23,7 @@
 #include "IModifiableItemRegistry.h"
 #include "IOrchestrion.h"
 #include "IOrchestrionSequencerConfiguration.h"
+#include "ITempoMultiplier.h"
 #include "OrchestrionSequencer.h"
 #include "PlayThread.h"
 #include "ScoreAnimation/ISegmentRegistry.h"
@@ -48,6 +49,7 @@ class Orchestrion : public IOrchestrion,
   dgk::Inject<mu::project::IProjectSession> projectSession{this};
   dgk::Inject<ISegmentRegistry> segmentRegistry{this};
   dgk::Inject<IOrchestrionSequencerConfiguration> sequencerConfig{this};
+  dgk::Inject<ITempoMultiplier> tempoMultiplier{this};
 
 public:
   ~Orchestrion();
@@ -76,6 +78,8 @@ private:
    * resuming at `resumeTick` if given.
    */
   void rebuildSequencer(std::optional<int> resumeTick = std::nullopt);
+  /** Where the sequencer is to resume after a rebuild: its next chord. */
+  std::optional<int> resumeTick() const;
 
 private:
   /** What the sequencer and its players play on (see ../threading.md). */

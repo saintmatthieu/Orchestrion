@@ -97,6 +97,14 @@ SequencerProxy::SequencerProxy(std::shared_ptr<OrchestrionSequencer> sequencer,
                        OrnamentMode::automatic](OrchestrionSequencer &sequencer)
             { sequencer.SetOrnamentsEnabled(enabled); });
       });
+  tempoMultiplier()->multiplierChanged().onNotify(
+      this,
+      [this]
+      {
+        if (projectSession()->masterNotation().get() == m_sequencer->Notation())
+          Post([](OrchestrionSequencer &sequencer)
+               { sequencer.OnTempoMultiplierChanged(); });
+      });
   if (const auto *const notation = m_sequencer->Notation())
     if (const auto playback = notation->playback())
       playback->loopBoundariesChanged().onNotify(

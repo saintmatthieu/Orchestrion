@@ -20,6 +20,9 @@
 #include "MuseScoreShell/OrchestrionActionIds.h"
 #include "OrchestrionCommon/LatencyTrace.h"
 #include <QMetaObject>
+#include <engraving/dom/masterscore.h>
+#include <engraving/dom/tempotimeline.h>
+#include <notation/imasternotation.h>
 #include <algorithm>
 #include <cmath>
 
@@ -100,6 +103,8 @@ AutomaticOrchestrionPlayer::AutomaticOrchestrionPlayer(
   PostTempo();
   playbackController()->currentTempoChanged().onNotify(this,
                                                        [this] { PostTempo(); });
+  tempoMultiplier()->multiplierChanged().onNotify(this,
+                                                  [this] { PostTempo(); });
 
   // Orchestrion owns its playing state, driven by its own transport actions
   // (see OrchestrionActionIds.h). MuseScore's "play"/"stop" are neither
@@ -142,14 +147,13 @@ void AutomaticOrchestrionPlayer::Post(
 
 void AutomaticOrchestrionPlayer::PostTempo()
 {
-  const double bpm = playbackController()->currentTempo().valueBpm;
-  const double multiplier = playbackController()->tempoMultiplier();
-  Post(
-      [this, quartersPerMinute = bpm * multiplier, multiplier]
-      {
-        m_quartersPerMinute = quartersPerMinute;
-        m_tempoMultiplier = multiplier > 0.0 ? multiplier : 1.0;
-      });
+  // A copy: the score is the main thread's.
+  std::shared_ptr<const mu::engraving::TempoTimeline> timeline;
+  if (const auto master = projectSession()->masterNotation();
+      master && master->masterScore())
+    timeline = std::make_shared<const mu::engraving::TempoTimeline>(
+        master->masterScore()->tempoTimeline(/*expandRepeats*/ true));
+  Post([this, timeline] { m_tempoTimeline = timeline; });
 }
 
 void AutomaticOrchestrionPlayer::TogglePlay()
@@ -389,24 +393,38 @@ double AutomaticOrchestrionPlayer::StepMilliseconds(
   {
     // From where the sequencer was (wherever playing started, or jumped
     // to) to the step: as long as the recording takes...
-    const int from = next.tick - next.deltaTicks;
-    const auto start = m_tempoCurve->SecondsAt(from);
+    const auto start = m_tempoCurve->SecondsAt(next.fromTick);
     const auto end = m_tempoCurve->SecondsAt(next.tick);
     if (start && end && *end > *start)
-      return (*end - *start) * 1000.0 / m_tempoMultiplier;
+      return (*end - *start) * 1000.0 / TempoMultiplier();
     // ...or, where it doesn't play the score (before its first anchor, past
     // its last, a part it skips), at its pace thereabouts.
     if (const auto pace = m_tempoCurve->SecondsPerTick(next.tick))
-      return next.deltaTicks * *pace * 1000.0 / m_tempoMultiplier;
+      return next.deltaTicks * *pace * 1000.0 / TempoMultiplier();
   }
-  return TicksToMilliseconds(next.deltaTicks);
+  return TicksToMilliseconds(next.fromTick, next.deltaTicks);
 }
 
-double AutomaticOrchestrionPlayer::TicksToMilliseconds(int ticks) const
+double AutomaticOrchestrionPlayer::TempoMultiplier() const
 {
-  if (m_quartersPerMinute <= 0)
+  const double multiplier =
+      m_tempoTimeline ? m_tempoTimeline->tempoMultiplier().val : 1.0;
+  return multiplier > 0.0 ? multiplier : 1.0;
+}
+
+double AutomaticOrchestrionPlayer::TicksToMilliseconds(int fromTick,
+                                                       int ticks) const
+{
+  // The score's own tempo where the delta starts, times the multiplier — not
+  // the playback controller's current tempo, whose position Orchestrion
+  // doesn't move.
+  if (!m_tempoTimeline)
     return 0.0;
-  return ticks * 60000.0 / (m_quartersPerMinute * ticksPerQuarterNote);
+  const double bps = m_tempoTimeline->tempo(fromTick).val *
+                     m_tempoTimeline->tempoMultiplier().val;
+  if (bps <= 0)
+    return 0.0;
+  return ticks * 1000.0 / (bps * ticksPerQuarterNote);
 }
 
 double AutomaticOrchestrionPlayer::ElapsedMs() const

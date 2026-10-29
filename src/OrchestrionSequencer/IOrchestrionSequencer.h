@@ -42,6 +42,8 @@ struct AutoPlayEvent
 
 struct NextAutoPlayEvents
 {
+  /** With repeats: where `deltaTicks` count from. */
+  int fromTick = 0;
   int deltaTicks = 0;
   /** When they are due, in ticks with repeats from the start of the score. */
   int tick = 0;

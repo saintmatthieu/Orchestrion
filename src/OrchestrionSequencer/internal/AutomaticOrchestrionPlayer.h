@@ -19,6 +19,7 @@
 #pragma once
 
 #include "IOrchestrionPlayer.h"
+#include "ITempoMultiplier.h"
 #include "internal/OrchestrionSequencer.h"
 #include "internal/PlayThread.h"
 #include <QObject>
@@ -30,8 +31,14 @@
 #include <memory>
 #include <modularity/ioc.h>
 #include <playback/iplaybackcontroller.h>
+#include <project/iprojectsession.h>
 
 #include "OrchestrionCommon/OrchestrionIoc.h"
+namespace mu::engraving
+{
+class TempoTimeline;
+}
+
 namespace dgk
 {
 /**
@@ -47,6 +54,8 @@ class AutomaticOrchestrionPlayer : public IOrchestrionPlayer,
 {
   dgk::Inject<mu::playback::IPlaybackController> playbackController{this};
   dgk::Inject<muse::actions::IActionsDispatcher> dispatcher{this};
+  dgk::Inject<mu::project::IProjectSession> projectSession{this};
+  dgk::Inject<ITempoMultiplier> tempoMultiplier{this};
 
 public:
   AutomaticOrchestrionPlayer(std::shared_ptr<OrchestrionSequencer>,
@@ -79,7 +88,7 @@ private:
   // Main thread
   void TogglePlay();
   void Stop();
-  /** Tells the play thread the score's tempo. */
+  /** Tells the play thread the score's tempo timeline. */
   void PostTempo();
   /** Runs the task on the play thread, unless the player is gone by then. */
   void Post(std::function<void()>,
@@ -91,9 +100,12 @@ private:
   void ScheduleNext();
   void FireAndContinue(const NextAutoPlayEvents &events,
                        PlayThread::Clock::time_point due);
-  double TicksToMilliseconds(int ticks) const;
+  /** At the tempo the score is played at at `fromTick` (with repeats). */
+  double TicksToMilliseconds(int fromTick, int ticks) const;
   /** How long until the step: by the tempo curve, if there is one. */
   double StepMilliseconds(const NextAutoPlayEvents &) const;
+  /** The score's tempo multiplier, 1 if there is no score. */
+  double TempoMultiplier() const;
   double ElapsedMs() const;
   void StartReplay();
   void ScheduleReplayNext();
@@ -155,10 +167,12 @@ private:
   // from the AboutToJumpPosition notification — the sequencer state is not
   // settled yet, and FireAndContinue reschedules after they return anyway.
   bool m_firingInputEvents = false;
-  /** The score's tempo, quarter notes per minute times the multiplier. */
-  double m_quartersPerMinute = 0.0;
-  /** The multiplier alone, and the tempo curve played by, if any. */
-  double m_tempoMultiplier = 1.0;
+  /**
+   * A copy of the score's tempo timeline, with repeats and the multiplier;
+   * null if there is no score.
+   */
+  std::shared_ptr<const mu::engraving::TempoTimeline> m_tempoTimeline;
+  /** The tempo curve played by, if any. */
   std::shared_ptr<const RecordingTimeline> m_tempoCurve;
   // The play clock, started with nominal playback, and the due time on it of
   // the events scheduled last: accumulated from the score's tick deltas, so

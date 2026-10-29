@@ -77,14 +77,14 @@ public:
 
   /**
    * `staffEvents` are what the Notes mode follows the performer along, staff
-   * by staff — right hand first — (see GetScoreEvents), at first at
-   * `nominalTicksPerMs`.
+   * by staff — right hand first — (see GetScoreEvents), at first at the
+   * tempo of `firstChord`, one of the hands' (see NominalTicksPerMs).
    */
   OrchestrionSequencer(PlayThread &, InstrumentIndex, HandVoices rightHand,
                        HandVoices leftHand, PedalSequence,
                        std::array<std::vector<ScoreEvent>, 2> staffEvents,
                        std::array<std::vector<ScoreNote>, 2> staffNotes,
-                       double nominalTicksPerMs);
+                       const IChord *firstChord);
   ~OrchestrionSequencer();
 
   /**
@@ -201,6 +201,8 @@ public:
   void SetLoopBoundaries(const mu::notation::LoopBoundaries &);
   void SetVelocityRecordingEnabled(bool);
   void SetOrnamentsEnabled(bool);
+  /** The score's tempo multiplier changed (see ITempoMultiplier). */
+  void OnTempoMultiplierChanged();
 
   /**
    * The tempo estimate (see PerformedTempoNow), sent whenever an onset, a
@@ -386,6 +388,12 @@ private:
    * play from now on start where the others were.
    */
   void OnStaffModesChanged();
+  /**
+   * The tempo the performer is first expected at, in ticks per millisecond:
+   * the first chord's (see IChord::GetNominalBpm), 120 quarters per minute if
+   * there is none.
+   */
+  double NominalTicksPerMs() const;
   /**
    * Back to the loop's start from its end: a jump, but one the performance
    * carries on through, its tempo estimate moved back with the position
@@ -630,7 +638,8 @@ private:
   size_t m_nextAutoPlayNote = 0;
   /** Each staff's lowest and highest pitch. */
   const std::array<std::pair<int, int>, 2> m_staffRanges;
-  const double m_nominalTicksPerMs;
+  /** Null if the hands have no chord. */
+  const IChord *const m_firstChord;
   /** Follows the Notes staves; nothing while no staff is in that mode. */
   FollowerThread m_follower;
   /** Where the Notes staves were last moved to by the follower. */

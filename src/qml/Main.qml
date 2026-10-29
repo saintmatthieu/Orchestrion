@@ -1047,6 +1047,24 @@ ApplicationWindow {
                                 navigationSection: controlsNavSection
                             }
                         }
+
+                        // Beside the buttons, not among them: they stay
+                        // centred under the rule whatever its width. Fades
+                        // with them.
+                        Item {
+                            anchors.left: transportControls.right
+                            anchors.leftMargin: transportControls.spacing
+                            anchors.verticalCenter: transportControls.verticalCenter
+                            width: tempoReadout.implicitWidth
+                            height: tempoReadout.implicitHeight
+                            visible: transportControls.visible
+                            opacity: transportControls.opacity
+
+                            TempoReadout {
+                                id: tempoReadout
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
                     }
 
                     Item {
