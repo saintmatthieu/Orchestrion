@@ -498,6 +498,8 @@ NotationProducts OrchestrionSequencerFactory::CreateSequencer(
       GetScoreEvents({&rightHand}), GetScoreEvents({&leftHand})};
   // Owned by the sequences the sequencer is given: it lives as long as it.
   const IChord *const firstChord = FirstChord({&rightHand, &leftHand});
+  // What a performance (a recording, transcribed) is aligned to.
+  std::vector<ScoreEvent> scoreEvents = GetScoreEvents({&rightHand, &leftHand});
 
   // Copy the staffs before MakeHand moves them.
   Staff rightHandCopy = rightHand;
@@ -515,7 +517,7 @@ NotationProducts OrchestrionSequencerFactory::CreateSequencer(
       std::move(pedalSequence), std::move(staffEvents),
       std::array<std::vector<ScoreNote>, 2>{GetScoreNotes({&rightHandCopy}),
                                             GetScoreNotes({&leftHandCopy})},
-      firstChord));
+      std::move(scoreEvents), firstChord));
 
   return {sequencer, modifiableItems, std::move(rightHandCopy),
           std::move(leftHandCopy)};
