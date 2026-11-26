@@ -294,8 +294,8 @@ SequencerProxy::PlayPerformance(std::vector<PerformedNote> notes)
                          m_sequencer->NominalTicksPerMs() /
                              (multiplier > 0.0 ? multiplier : 1.0)));
   }
-  Post([velocities = playback.velocities](OrchestrionSequencer &sequencer)
-       { sequencer.SetPerformedVelocities(velocities); });
+  Post([performed = playback.performed](OrchestrionSequencer &sequencer)
+       { sequencer.SetPerformed(performed); });
   return playback.timeline;
 }
 } // namespace dgk
