@@ -275,8 +275,9 @@ IOrchestrionSequencer::KeyRole SequencerProxy::RoleOfKey(int pitch) const
 }
 
 std::shared_ptr<const RecordingTimeline>
-SequencerProxy::PlayPerformance(std::vector<PerformedNote> notes)
+SequencerProxy::PlayPerformance(Performance performance)
 {
+  std::vector<PerformedNote> &notes = performance.notes;
   // On the main thread: the score's events don't change.
   PerformancePlayback playback;
   if (!notes.empty())
@@ -292,7 +293,8 @@ SequencerProxy::PlayPerformance(std::vector<PerformedNote> notes)
         events, notes,
         AlignPerformance(events, notes,
                          m_sequencer->NominalTicksPerMs() /
-                             (multiplier > 0.0 ? multiplier : 1.0)));
+                             (multiplier > 0.0 ? multiplier : 1.0)),
+        performance.pedal);
   }
   Post([performed = playback.performed](OrchestrionSequencer &sequencer)
        { sequencer.SetPerformed(performed); });
