@@ -26,6 +26,8 @@ set(MODULE_SRC
     internal/Orchestrion.cpp
     internal/Orchestrion.h
     internal/OrchestrionSequencer.cpp
+    internal/PlayedLog.cpp
+    internal/PlayedLog.h
     internal/OrchestrionSequencer.h
     internal/OrchestrionSequencerConfiguration.cpp
     internal/OrchestrionSequencerConfiguration.h

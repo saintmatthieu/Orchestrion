@@ -34,6 +34,10 @@ namespace dgk
  * all go by it. The window is drawn offscreen and grabbed every 1/30 s of it;
  * the audio engine renders its blocks when that clock says, while the main
  * thread waits (OrchestrionSynthesis' OfflineAudioDriver). Linux only.
+ *
+ * With ORCHESTRION_RENDER_NO_VIDEO set, nothing is captured: the run is as
+ * rendered, but makes no video (for the log of what is played,
+ * ORCHESTRION_PLAYED_LOG), and is the faster for it.
  */
 class OfflineRenderer
 {

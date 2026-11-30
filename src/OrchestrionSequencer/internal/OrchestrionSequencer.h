@@ -51,6 +51,7 @@
 #include <vector>
 
 #include "OrchestrionCommon/OrchestrionIoc.h"
+#include "PlayedLog.h"
 namespace dgk
 {
 /**
@@ -160,6 +161,13 @@ public:
    * SequencerProxy, which relays them to the main thread.
    */
   void SetOutputObserver(std::function<void(const EventVariant &)>);
+  /**
+   * Keeps a log of what is played (PlayedLog), written to `path` when
+   * playing stops and when this goes; before anything is played.
+   */
+  void LogPlayed(std::string path, std::vector<PlayedLog::Bar>);
+  /** That log, as it is (playing stopped). */
+  void WritePlayedLog() const;
   using MainThreadPoster = std::function<void(std::function<void()>)>;
   /**
    * What runs tasks on the main thread for it, in order (recording a chord's
@@ -673,6 +681,9 @@ private:
   Modes m_modes;
   mu::notation::LoopBoundaries m_loop;
   std::mutex m_outputObserverMutex;
+  std::unique_ptr<PlayedLog> m_playedLog;
+  std::string m_playedLogPath;
+  std::vector<PlayedLog::Bar> m_playedLogBars;
   std::function<void(const EventVariant &)> m_outputObserver;
   MainThreadPoster m_mainThreadPoster;
   muse::async::Channel<std::shared_ptr<const PositionTracker>> m_tempoChanged;

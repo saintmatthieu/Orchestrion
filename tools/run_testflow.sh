@@ -20,12 +20,19 @@
 # Runs one testflow script (testflowscripts/) in a throwaway environment and
 # exits with its result (0 passed, 1 failed, 2 couldn't run, 124 timed out):
 #
-#   tools/run_testflow.sh <app> <script> [--render|--record <video.mp4 or dir/>] [--speed <speed>] [--log <file>]
+#   tools/run_testflow.sh <app> <script> [--render|--record <video.mp4 or dir/>] [--notes <prefix>] [--data <dir>] [--speed <speed>] [--log <file>]
 #
 # <app>: the Orchestrion executable, an extracted AppImage's AppRun, or an
 # .AppImage (extracted, so FUSE isn't needed). <script>: a file, or a name in
 # testflowscripts/. --log keeps the app's log (with the scripts' api.log
 # output), which is otherwise deleted with the rest of the environment.
+# --data copies a folder's content into the profile's data folder (e.g.
+# rolls/scores/<id>.mxl and performances/<id>.json); the script finds it under
+# $XDG_DATA_HOME/OrchestrionDevelopment (or Orchestrion, a release's).
+#
+# --notes renders as --render does, but makes no video: it writes what is
+# played instead, <prefix>.notes.txt and <prefix>.timing.txt (see
+# src/OrchestrionSequencer/internal/PlayedLog.h).
 #
 # The environment: a fresh profile; a virtual X display (Xvfb, with openbox if
 # installed, without which the window can't go full screen); a silent audio
@@ -67,10 +74,14 @@ RECORD=""
 RENDER=""
 SPEED=""
 LOG=""
+NOTES=""
+DATA=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --record) RECORD=$2; shift 2 ;;
         --render) RENDER=$2; shift 2 ;;
+        --notes) NOTES=$(realpath -m "$2"); shift 2 ;;
+        --data) DATA=$(realpath "$2"); shift 2 ;;
         --speed) SPEED=$2; shift 2 ;;
         --log) LOG=$(realpath -m "$2"); shift 2 ;;
         *) usage ;;
@@ -78,6 +89,7 @@ while [ $# -gt 0 ]; do
 done
 
 [ -z "$RECORD" ] || [ -z "$RENDER" ] || usage
+[ -z "$NOTES" ] || [ -z "$RECORD$RENDER" ] || usage
 # A directory (ending with /) gets a video named after the script
 [[ "$RECORD" != */ ]] || RECORD="$RECORD$(basename "$SCRIPT" .js).mp4"
 [ -z "$RECORD" ] || RECORD=$(realpath -m "$RECORD")
@@ -135,7 +147,7 @@ fi
 
 # Rendering, the app needs neither a display nor a sound server
 AUDIO_DEVICE=""
-if [ -z "$RENDER" ]; then
+if [ -z "$RENDER$NOTES" ]; then
     # A display
     exec 3< <(Xvfb -displayfd 1 -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp 2> "$WORK/xvfb.log")
     PIDS+=($!)
@@ -177,6 +189,8 @@ EOF
     [ -z "$AUDIO_DEVICE" ] || echo "AUDIO_DEVICE=$AUDIO_DEVICE" >> "$XDG_CONFIG_HOME/Unknown Organization/$name.ini"
 done
 
+[ -z "$DATA" ] || { mkdir -p "$XDG_DATA_HOME"; cp -r "$DATA/." "$XDG_DATA_HOME/"; }
+
 # Testflow's paths: scripts (and their require("steps/...")), and reports
 export MUSE_TESTFLOW_SCRIPTS_PATH="$SCRIPTS_DIR"
 export MUSE_TESTFLOW_DATA_PATH="$WORK/testflow"
@@ -201,7 +215,12 @@ ARGS=(--test-case "$SCRIPT")
 [ -z "$SPEED" ] || ARGS+=(--test-case-speed "$SPEED")
 # The video shows the window filling the screen
 [ -z "$RECORD$RENDER" ] || ARGS+=(--full-screen)
-if [ -n "$RENDER" ]; then
+if [ -n "$NOTES" ]; then
+    mkdir -p "$(dirname "$NOTES")"
+    rm -f "$NOTES.notes.txt" "$NOTES.timing.txt"
+    export ORCHESTRION_PLAYED_LOG="$NOTES" ORCHESTRION_RENDER_NO_VIDEO=1
+    ARGS+=(--test-case-render "$WORK/none.mp4")
+elif [ -n "$RENDER" ]; then
     mkdir -p "$(dirname "$RENDER")"
     rm -f "$RENDER"
     ARGS+=(--test-case-render "$RENDER")
@@ -256,6 +275,11 @@ if [ -n "$VIDEO" ]; then
         echo "no video was made"
         [ "$rc" -ne 0 ] || rc=1
     fi
+fi
+
+if [ -n "$NOTES" ] && [ ! -s "$NOTES.notes.txt" ]; then
+    echo "nothing was played"
+    [ "$rc" -ne 0 ] || rc=1
 fi
 
 grep '^\[testflow\]' "$WORK/app.log" || { echo "--- app log (tail):"; tail -40 "$WORK/app.log"; }

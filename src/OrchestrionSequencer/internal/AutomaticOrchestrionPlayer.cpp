@@ -219,6 +219,7 @@ void AutomaticOrchestrionPlayer::Halt()
   // under way, so a mid-replay stop's releases aren't recorded as take
   // events: it ends on the main thread, once they are there.
   m_sequencer->AllNotesOff();
+  m_sequencer->WritePlayedLog();
   if (const unsigned replay = m_activeReplay)
     QMetaObject::invokeMethod(
         &m_mainThreadContext,

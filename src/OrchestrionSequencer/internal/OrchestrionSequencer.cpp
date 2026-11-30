@@ -437,6 +437,14 @@ void OrchestrionSequencer::SendTransitions(
     const bool asPerformed =
         performed && handLoudest && present &&
         (controllerVelocity.has_value() || present->GetVelocity() <= 0.f);
+    if (m_playedLog && present)
+      // The hand whose voice it is (`isLeftHand` is the gesture's, both hands
+      // struck by one).
+      m_playedLog->Struck(
+          present->GetBeginTick().withRepeats, track.value,
+          std::any_of(m_leftHand.voices.begin(), m_leftHand.voices.end(),
+                      [&](const auto &voice) { return voice->track == track; }),
+          std::chrono::steady_clock::now());
     NoteEvents voiceOutput =
         ProceedOnTrack(track, past, std::move(strike), velocity.value_or(0.f));
     if (voiceOutput.empty())
@@ -606,6 +614,13 @@ void OrchestrionSequencer::SendOutput(EventVariant event)
 {
   if (m_silent && !std::holds_alternative<AllNotesOffEvent>(event))
     return;
+  if (m_playedLog)
+  {
+    if (const auto *notes = std::get_if<NoteEvents>(&event))
+      m_playedLog->Sent(*notes, std::chrono::steady_clock::now());
+    else if (const auto *pedal = std::get_if<PedalEvent>(&event))
+      m_playedLog->Pedal(pedal->on, std::chrono::steady_clock::now());
+  }
   if (LatencyTrace *const trace = LatencyTrace::instance())
     if (const auto *notes = std::get_if<NoteEvents>(&event))
     {
@@ -743,8 +758,23 @@ OrchestrionSequencer::AboutToJumpPosition() const
   return m_aboutToJumpPosition;
 }
 
+void OrchestrionSequencer::LogPlayed(std::string path,
+                                     std::vector<PlayedLog::Bar> bars)
+{
+  m_playedLogPath = std::move(path);
+  m_playedLogBars = std::move(bars);
+  m_playedLog = std::make_unique<PlayedLog>();
+}
+
+void OrchestrionSequencer::WritePlayedLog() const
+{
+  if (m_playedLog)
+    m_playedLog->Write(m_playedLogPath, m_playedLogBars);
+}
+
 OrchestrionSequencer::~OrchestrionSequencer()
 {
+  WritePlayedLog();
   // Before anything goes: it tells the play thread what it finds.
   m_follower.Stop();
   if (m_pedalDown)
@@ -1035,6 +1065,11 @@ void OrchestrionSequencer::OnPitchInput(NoteEventType type, int pitch,
   events.emplace_back(NoteEventType::noteOn, track, pitch,
                       velocity.value_or(0.5f));
   m_playedPitches.insert_or_assign(pitch, track);
+  if (m_playedLog)
+    // Where the automatic player plays (a performer's own: where it last did).
+    m_playedLog->Struck(m_autoPlayTick, track.value,
+                        !HandIn(false, StaffMode::notes),
+                        std::chrono::steady_clock::now());
   PostNoteEvents(std::move(events), /*strum=*/false);
 
   // The tempo is the performance's, which the Rhythm staves tell too.

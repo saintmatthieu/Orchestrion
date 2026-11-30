@@ -518,6 +518,13 @@ NotationProducts OrchestrionSequencerFactory::CreateSequencer(
       std::array<std::vector<ScoreNote>, 2>{GetScoreNotes({&rightHandCopy}),
                                             GetScoreNotes({&leftHandCopy})},
       std::move(scoreEvents), firstChord));
+  if (const auto path = PlayedLog::PathFromEnvironment())
+  {
+    std::vector<PlayedLog::Bar> bars;
+    ForAllMeasures(score, [&](const mu::engraving::Measure &measure, int tick)
+                   { bars.push_back({tick, measure.measureNumber() + 1}); });
+    sequencer->LogPlayed(*path, std::move(bars));
+  }
 
   return {sequencer, modifiableItems, std::move(rightHandCopy),
           std::move(leftHandCopy)};

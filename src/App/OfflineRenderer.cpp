@@ -214,6 +214,9 @@ struct State
   VirtualAnimationDriver *driver = nullptr;
   QQuickWindow *window = nullptr;
   FILE *encoder = nullptr;
+  // ORCHESTRION_RENDER_NO_VIDEO
+  bool noVideo = false;
+  bool capturing = false;
   // The time of the first frame
   nanoseconds captureStart{0};
   steady_clock::time_point captureStartClock;
@@ -269,6 +272,7 @@ QByteArray quoted(const QString &arg)
 void OfflineRenderer::prepare(const QString &videoPath)
 {
   State &s = state();
+  s.noVideo = qEnvironmentVariableIsSet("ORCHESTRION_RENDER_NO_VIDEO");
   s.videoPath = QFileInfo(videoPath).absoluteFilePath();
   s.silentVideoPath = s.videoPath + ".silent.mp4";
   offlineRendering.audioPath = (s.videoPath + ".f32").toStdString();
@@ -317,8 +321,17 @@ void OfflineRenderer::start()
 void OfflineRenderer::startCapture()
 {
   State &s = state();
-  if (!active() || s.encoder)
+  if (!active() || s.capturing)
     return;
+  s.capturing = true;
+  if (s.noVideo)
+  {
+    // Not drawn either: drawing the score as it plays, in software, is most
+    // of a render's time.
+    if (QQuickWindow *window = mainWindow())
+      window->hide();
+    return;
+  }
   s.window = mainWindow();
   if (!s.window)
   {
@@ -349,6 +362,12 @@ void OfflineRenderer::finish()
   State &s = state();
   if (!active())
     return;
+  if (s.noVideo)
+  {
+    QFile::remove(QString::fromStdString(offlineRendering.audioPath));
+    std::cout << "[render] done, without video" << std::endl;
+    return;
+  }
   if (!s.encoder)
   {
     std::cout << "[render] nothing was rendered" << std::endl;
