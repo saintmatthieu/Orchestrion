@@ -1014,11 +1014,15 @@ Item {
                 }
             }
         }
-        Menu {
+        OrchestrionMenu {
             id: cardMenu
-            MenuItem {
+            OrchestrionMenuItem {
                 text: qsTr("Show in folder")
                 onTriggered: root.model.revealScore(card.path)
+            }
+            OrchestrionMenuItem {
+                text: qsTr("Copy path")
+                onTriggered: root.model.copyPath(card.path)
             }
         }
         OrchestrionToolTip {
@@ -1677,13 +1681,13 @@ Item {
                             }
                         }
 
-                        Menu {
+                        OrchestrionMenu {
                             id: folderMenu
-                            MenuItem {
+                            OrchestrionMenuItem {
                                 text: qsTr("Show in file manager")
                                 onTriggered: root.model.revealFolder(shelfSection.path)
                             }
-                            MenuItem {
+                            OrchestrionMenuItem {
                                 text: qsTr("Remove from the shelf")
                                 onTriggered: root.model.removeFolder(shelfSection.path)
                             }

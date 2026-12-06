@@ -28,10 +28,16 @@
 #include <global/translation.h>
 #include <project/inotationproject.h>
 
+#include <QClipboard>
+#ifdef Q_OS_LINUX
+#include <QDBusConnection>
+#include <QDBusMessage>
+#endif
 #include <QCollator>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -1048,7 +1054,24 @@ void ScoreShelfModel::revealFolder(const QString &path)
 
 void ScoreShelfModel::revealScore(const QString &path)
 {
+#ifdef Q_OS_LINUX
+  // The file selected in its folder: the file managers' own interface
+  // (Nautilus, Dolphin, Nemo, ...). MuseScore's only opens the folder on
+  // Linux.
+  QDBusMessage call = QDBusMessage::createMethodCall(
+      "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+      "org.freedesktop.FileManager1", "ShowItems");
+  call << QStringList{QUrl::fromLocalFile(path).toString()} << QString{};
+  if (QDBusConnection::sessionBus().call(call, QDBus::Block, 2000).type() ==
+      QDBusMessage::ReplyMessage)
+    return;
+#endif
   platformInteractive()->revealInFileBrowser(muse::io::path_t{path});
+}
+
+void ScoreShelfModel::copyPath(const QString &path)
+{
+  QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(path));
 }
 
 void ScoreShelfModel::prioritize(const QStringList &paths)

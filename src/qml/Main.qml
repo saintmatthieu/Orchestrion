@@ -413,22 +413,22 @@ ApplicationWindow {
                     loopContextMenu.popup(position.x, position.y)
                 }
 
-                Menu {
+                OrchestrionMenu {
                     id: loopContextMenu
 
-                    MenuItem {
-                        text: "Set loop start (I)"
+                    OrchestrionMenuItem {
+                        text: qsTr("Set loop start (I)")
                         enabled: notationPaintView.contextMenuHasTarget
                         onTriggered: notationPaintView.contextMenuSetLoopStart()
                     }
-                    MenuItem {
-                        text: "Set loop end (O)"
+                    OrchestrionMenuItem {
+                        text: qsTr("Set loop end (O)")
                         enabled: notationPaintView.contextMenuHasTarget
                         onTriggered: notationPaintView.contextMenuSetLoopEnd()
                     }
-                    MenuSeparator { }
-                    MenuItem {
-                        text: "Clear loop"
+                    OrchestrionMenuSeparator { }
+                    OrchestrionMenuItem {
+                        text: qsTr("Clear loop")
                         onTriggered: notationPaintView.clearLoop()
                     }
                 }

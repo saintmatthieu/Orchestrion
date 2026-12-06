@@ -378,6 +378,8 @@ public:
   Q_INVOKABLE void revealFolder(const QString &path);
   /** Shows the score's file in the file manager. */
   Q_INVOKABLE void revealScore(const QString &path);
+  /** Puts the file's path on the clipboard, with the platform's separators. */
+  Q_INVOKABLE void copyPath(const QString &path);
   /**
    * The scores whose cards are in view, to be rendered before the others.
    */
