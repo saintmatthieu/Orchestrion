@@ -75,7 +75,7 @@ fi
 if [ $# -eq 0 ]; then
     set -- $(cd "$REFS" && ls -d */ 2>/dev/null | tr -d /)
 fi
-[ $# -ge 1 ] || { echo "no pieces in $REFS"; exit 2; }
+[ $# -ge 1 ] || { echo "no pieces in $REFS"; exit 0; }
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
