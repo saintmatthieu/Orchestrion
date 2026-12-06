@@ -1641,6 +1641,11 @@ std::optional<NextAutoPlayEvents> OrchestrionSequencer::WhatToPlayNext()
     auto &hand = isLeftHand ? m_leftHand : m_rightHand;
     for (auto eventType : {NoteEventType::noteOff, NoteEventType::noteOn})
     {
+      // A release of a hand whose key is up is ignored (OnGesture), so it
+      // would never be done with: one of its voices still sounding (another's
+      // release let go of the key) is let go of after its next strike.
+      if (eventType == NoteEventType::noteOff && !hand.pressedKey)
+        continue;
       const auto tick = eventType == NoteEventType::noteOn
                             ? GetCursorTick(hand.voices, eventType)
                             // A staccato chord is let go of early.
