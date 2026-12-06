@@ -382,11 +382,37 @@ jobs:
 
   # Runs the testflow scripts (testflowscripts/) against the AppImage, and
   # renders each run's video: they show what the app looks like at this commit.
-  testflow_linux:
-    needs: build_linux
+  # Each testflow script rendered against the AppImage, in a job of its own,
+  # as a video; testflow_videos gathers the videos into one artifact, the
+  # website's.
+  testflow_discover:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    outputs:
+      scripts: ${{ steps.list.outputs.scripts }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: testflowscripts
+
+      - name: List the scripts
+        id: list
+        run: |
+          scripts=$(find testflowscripts -maxdepth 1 -name '*.js' -printf '%f\n' | sed 's/\.js$//' | sort | jq -R . | jq -cs .)
+          echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
+          echo "Scripts: $scripts"
+
+  testflow_linux:
+    needs: [build_linux, testflow_discover]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(needs.testflow_discover.outputs.scripts) }}
 
     steps:
       - name: Checkout
@@ -416,27 +442,34 @@ jobs:
           name: Orchestrion Linux
           path: ./app
 
-      - name: Run testflow scripts
+      - name: Render the script
+        env:
+          SCRIPT: ${{ matrix.script }}
         run: |
           APPIMAGE=$(find ./app -name '*.AppImage' -print -quit)
           chmod +x "$APPIMAGE"
           mkdir -p videos
-          rc=0
-          for script in testflowscripts/*.js; do
-            name=$(basename "$script" .js)
-            echo "::group::$name"
-            tools/run_testflow.sh "$APPIMAGE" "$script" --render "videos/$name.mp4" || { echo "::error::$name failed"; rc=1; }
-            echo "::endgroup::"
-          done
-          exit $rc
+          tools/run_testflow.sh "$APPIMAGE" "testflowscripts/$SCRIPT.js" --render "videos/$SCRIPT.mp4"
 
-      - name: Upload videos
+      - name: Upload the video
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Orchestrion testflow videos
+          name: Orchestrion testflow video ${{ matrix.script }}
           path: videos/
           if-no-files-found: ignore
+
+  testflow_videos:
+    needs: testflow_linux
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Gather the videos
+        uses: actions/upload-artifact/merge@v4
+        with:
+          name: Orchestrion testflow videos
+          pattern: Orchestrion testflow video *
+          delete-merged: true
 
   # How the pieces of testperformances/ play as performed, rendered again
   # from the AppImage, each in a job of its own: a piece that plays otherwise
@@ -546,7 +579,7 @@ jobs:
   # The website, with the videos rendered from the released app: a release
   # updates it, a push to master doesn't.
   website:
-    needs: [release, testflow_linux]
+    needs: [release, testflow_linux, testflow_videos]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: read
