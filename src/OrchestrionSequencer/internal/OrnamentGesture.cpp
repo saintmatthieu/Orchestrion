@@ -60,6 +60,8 @@ double OrnamentGesture::GetNominalBpm() const
   return m_chord->GetNominalBpm();
 }
 
+double OrnamentGesture::GetMarkedBpm() const { return m_chord->GetMarkedBpm(); }
+
 const mu::engraving::Chord *OrnamentGesture::GetEngravingChord() const
 {
   return m_chord->GetEngravingChord();

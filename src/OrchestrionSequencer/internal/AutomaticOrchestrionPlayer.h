@@ -82,7 +82,8 @@ public:
   }
   bool IsFollowing() const override { return m_following; }
   void
-  SetTempoCurve(std::shared_ptr<const RecordingTimeline> timeline) override;
+  SetTempoCurve(std::shared_ptr<const RecordingTimeline> timeline,
+                bool leavesOut) override;
 
 private:
   // Main thread
@@ -199,6 +200,8 @@ private:
   RecordingClock m_clock;
   bool m_followActive = false;
   bool m_followRunning = false;
+  /** Play thread's: see SetTempoCurve. */
+  bool m_tempoCurveLeavesOut = false;
   int m_followTick = 0;
   std::optional<NextAutoPlayEvents> m_followNext;
   /**

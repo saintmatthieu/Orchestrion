@@ -235,8 +235,9 @@ std::vector<WrittenNote> WriteOutOrnament(const IChord &chord)
   if (!ornament)
     return {{chord.GetPitches(), nominalTicks}};
   constexpr double ticksPerQuarter = 480.0;
-  const double bpm =
-      chord.GetNominalBpm() > 0.0 ? chord.GetNominalBpm() : 120.0;
+  // As marked: the notes written out don't change with the tempo multiplier,
+  // so that a performance is matched to the same notes at any speed.
+  const double bpm = chord.GetMarkedBpm() > 0.0 ? chord.GetMarkedBpm() : 120.0;
   return WriteOutOrnament(*ornament, chord.GetPitches(), nominalTicks,
                           bpm * ticksPerQuarter / 60000.0);
 }

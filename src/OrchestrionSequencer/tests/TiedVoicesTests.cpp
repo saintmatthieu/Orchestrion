@@ -60,6 +60,7 @@ public:
   }
   const Ornament *GetOrnament() const override { return nullptr; }
   double GetNominalBpm() const override { return 60.0; }
+  double GetMarkedBpm() const override { return 60.0; }
   const mu::engraving::Chord *GetEngravingChord() const override
   {
     return nullptr;

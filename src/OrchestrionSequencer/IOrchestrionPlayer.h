@@ -76,10 +76,11 @@ public:
   /**
    * Plays the score as a recording plays it, by its `timeline`, rather than
    * at the score's tempo (the tempo multiplier still applies). Null: at the
-   * score's tempo.
+   * score's tempo. `leavesOut`: what the recording leaves out (a repeat, see
+   * RecordingTimeline::Skips) isn't played either.
    */
-  virtual void
-  SetTempoCurve(std::shared_ptr<const RecordingTimeline> timeline) = 0;
+  virtual void SetTempoCurve(std::shared_ptr<const RecordingTimeline> timeline,
+                             bool leavesOut = false) = 0;
 };
 
 using IOrchestrionPlayerPtr = std::shared_ptr<IOrchestrionPlayer>;

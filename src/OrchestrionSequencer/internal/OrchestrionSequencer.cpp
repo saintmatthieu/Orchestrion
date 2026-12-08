@@ -585,6 +585,8 @@ std::optional<OrnamentSchedule> OrchestrionSequencer::PerformedOrnament(
       performed.NotesBetween(begin, chord.GetEndTick().withRepeats, pitches);
   if (notes.empty())
     return std::nullopt;
+  if (StruckAtOnce(notes))
+    return PlainChord(chord.GetPitches());
   return dgk::PerformedOrnament(notes, strikeMs.value_or(notes.front().onsetMs),
                                 PerformanceMsScale(chord, performed),
                                 reference);

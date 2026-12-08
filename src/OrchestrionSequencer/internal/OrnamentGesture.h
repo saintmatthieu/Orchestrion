@@ -49,6 +49,7 @@ public:
   std::optional<float> GetDynamicVelocity() const override;
   const Ornament *GetOrnament() const override;
   double GetNominalBpm() const override;
+  double GetMarkedBpm() const override;
   const mu::engraving::Chord *GetEngravingChord() const override;
 
   /** The chord whose ornament this is a note of. */

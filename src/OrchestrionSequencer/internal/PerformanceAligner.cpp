@@ -46,6 +46,8 @@ constexpr double kLateStart = 2.0;
 constexpr int kMaxAdvance = 6;
 /** Skipping a repeat: going on where the score goes on once played through. */
 constexpr double kRepeatSkip = 15.0;
+/** Skipping a repeat to a pass after another that would do as well. */
+constexpr double kLaterPass = 0.5;
 /**
  * A note joins its chord free within this long of the chord's first note,
  * then at kLateJoinPerMs. A rolled chord is spread at the performer's will.
@@ -251,11 +253,13 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
           trilled.pending = {path.link, j, from, Step::trill};
           offer(trilled);
         }
-        Path extra = path;
-        extra.cost += kExtra;
-        extra.pending = {path.link, j, from, Step::extra};
-        offer(extra);
       }
+      // A note the score has no place for, before the performance starts
+      // too: a transcription's ghost note, say, ahead of the first chord.
+      Path extra = path;
+      extra.cost += kExtra;
+      extra.pending = {path.link, j, from, Step::extra};
+      offer(extra);
 
       const double leftUnplayed =
           current ? kMissingPitch * CountUnplayed(*current, path.played) : 0.0;
@@ -306,9 +310,18 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
       {
         const auto written = byWrittenTick.upper_bound(current->writtenTick);
         if (written != byWrittenTick.end())
+        {
+          // The earliest pass, unless the notes say otherwise: a repeat
+          // skipped is the first pass of what follows that is played.
+          double laterPass = 0.0;
           for (const int to : written->second)
             if (to > last)
-              moveTo(to, written->first - current->writtenTick, kRepeatSkip);
+            {
+              moveTo(to, written->first - current->writtenTick,
+                     kRepeatSkip + laterPass);
+              laterPass += kLaterPass;
+            }
+        }
       }
     }
 
@@ -334,7 +347,9 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
   {
     const int event = path.event;
     const double cost =
-        path.cost + kMissingPitch * CountUnplayed(events[event], path.played) +
+        path.cost +
+        (event >= 0 ? kMissingPitch * CountUnplayed(events[event], path.played)
+                    : 0.0) +
         missingCost[events.size()] - missingCost[event + 1];
     if (cost < finalCost)
     {

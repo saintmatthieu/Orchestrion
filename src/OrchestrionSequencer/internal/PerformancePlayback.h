@@ -137,6 +137,12 @@ MakePerformancePlayback(const std::vector<ScoreEvent> &events,
                         const std::vector<PedalChange> &pedal = {});
 
 /**
+ * Whether `notes` were struck at once, as one step of an ornament (see
+ * PerformedOrnament): an ornament left out, if they are its chord's.
+ */
+bool StruckAtOnce(const std::vector<PerformedNote> &notes);
+
+/**
  * An ornament as performed (see PerformedScore::NotesBetween), struck at
  * `strikeMs` of the performance (its event's time): its notes in steps of
  * those struck together, each starting when it did after the strike, by

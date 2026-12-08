@@ -64,6 +64,7 @@ public:
     return m_ornament ? &*m_ornament : nullptr;
   }
   double GetNominalBpm() const override { return 60.0; }
+  double GetMarkedBpm() const override { return 60.0; }
   std::optional<RollDirection> GetRoll() const override { return roll; }
   std::optional<RollDirection> roll;
   const mu::engraving::Chord *GetEngravingChord() const override

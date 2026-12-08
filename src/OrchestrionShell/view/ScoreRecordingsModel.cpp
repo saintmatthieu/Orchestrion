@@ -268,7 +268,9 @@ void ScoreRecordingsModel::updateTempoCurve()
           break;
   }
   m_tempoCurve = curve;
-  orchestrion()->player()->SetTempoCurve(m_tempoCurve);
+  // As performed: without what the performer left out (a repeat) either.
+  orchestrion()->player()->SetTempoCurve(
+      m_tempoCurve, m_tempoCurve && m_tempoCurve == m_performanceCurve);
 }
 
 void ScoreRecordingsModel::reportPlayer(double seconds, double rate, int state)

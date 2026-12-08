@@ -19,6 +19,7 @@
 #include "PerformancePlayback.h"
 
 #include <algorithm>
+#include <log.h>
 #include <cmath>
 
 namespace dgk
@@ -59,6 +60,7 @@ std::vector<RecordingBar> Stretches(const std::vector<ScoreEvent> &events)
  * nothing was played, a semitone off), the nearest: within
  * `kChordMs` of their event, if it has a time; else between its
  * neighbours' (by `kRecoverMs` either side), where it falls between them.
+ * Not for an event in a part the performer skipped (a repeat).
  * Notes the performer played out of the score's order
  * (a bass ahead of the melody it comes after, an ornament's note ahead of
  * its chord's other hand), which the alignment, going through the notes in
@@ -102,6 +104,13 @@ PerformanceAlignment WithNotesRecovered(const std::vector<ScoreEvent> &events,
     else
     {
       if (!before || !after)
+        continue;
+      // Not in a part the performer skipped (a repeat): between neighbours
+      // further apart as played than as written, the score going on.
+      const int writtenApart =
+          events[*after].writtenTick - events[*before].writtenTick;
+      if (writtenApart >= 0 &&
+          events[*after].tick - events[*before].tick > writtenApart)
         continue;
       const double fromMs = *alignment.events[*before].ms;
       const double toMs = *alignment.events[*after].ms;
@@ -154,7 +163,57 @@ struct PerformanceBuilder
                                   const std::vector<PerformedNote> &notes,
                                   const PerformanceAlignment &alignment,
                                   const std::vector<PedalChange> &pedal);
+
+  /**
+   * The events of which nothing was performed, in a passage the performer
+   * played, given the notes of their pitches (not an ornament's) a note
+   * performed before still sounds over: struck when the timeline has them,
+   * as loud as that note, ending with it. A note struck again while it
+   * sounds (under the pedal) is one long note to the transcription.
+   */
+  static void StruckUnderHeldNotes(const std::vector<ScoreEvent> &events,
+                                   PerformedScore &performed);
 };
+
+void PerformanceBuilder::StruckUnderHeldNotes(
+    const std::vector<ScoreEvent> &events, PerformedScore &performed)
+{
+  /** How long the held note must have sounded before, and go on after. */
+  constexpr double kHeldMs = 100.0;
+  for (const ScoreEvent &event : events)
+  {
+    if (!performed.LeftOut(event.tick))
+      continue;
+    const double strikeMs = *performed.m_timeline->SecondsAt(event.tick) * 1000.0;
+    PerformedScore::Event struck;
+    for (const int pitch : event.pitches)
+    {
+      // An ornament's note is the performer's to leave out.
+      if (std::count(event.ornamentPitches.begin(), event.ornamentPitches.end(),
+                     pitch))
+        continue;
+      // The latest struck before.
+      const PerformedNote *held = nullptr;
+      for (const PerformedNote &note : performed.m_notes)
+      {
+        if (note.onsetMs > strikeMs - kHeldMs)
+          break;
+        if (note.pitch == pitch)
+          held = &note;
+      }
+      if (!held || held->offsetMs < strikeMs + kHeldMs)
+        continue;
+      PerformedNote note = *held;
+      note.onsetMs = strikeMs;
+      struck.struck.push_back(note);
+      struck.scorePitches.push_back(pitch);
+    }
+    if (struck.struck.empty())
+      continue;
+    struck.ms = strikeMs;
+    performed.m_events[event.tick] = std::move(struck);
+  }
+}
 
 const PerformedNote *PerformedScore::Struck(int tick, int pitch) const
 {
@@ -356,6 +415,8 @@ PerformanceBuilder::Make(const std::vector<ScoreEvent> &events,
   if (!performed->m_events.empty())
   {
     performed->m_timeline = playback.timeline;
+    if (playback.timeline)
+      StruckUnderHeldNotes(events, *performed);
     playback.performed = std::move(performed);
   }
   return playback;
@@ -368,6 +429,17 @@ MakePerformancePlayback(const std::vector<ScoreEvent> &events,
                         const std::vector<PedalChange> &pedal)
 {
   return PerformanceBuilder::Make(events, notes, alignment, pedal);
+}
+
+bool StruckAtOnce(const std::vector<PerformedNote> &notes)
+{
+  return !notes.empty() &&
+         std::all_of(notes.begin(), notes.end(),
+                     [&](const PerformedNote &note)
+                     {
+                       return std::abs(note.onsetMs - notes.front().onsetMs) <=
+                              kTogetherMs;
+                     });
 }
 
 std::optional<OrnamentSchedule>

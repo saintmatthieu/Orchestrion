@@ -46,6 +46,11 @@ struct ScoreEvent
   int trillEnd = 0;
   /** Whether the pitches are rolled (an arpeggio) rather than struck together. */
   bool rolled = false;
+  /**
+   * Of `pitches`, those struck here only as an ornament's notes after its
+   * first (written out): the performer's to play as they like.
+   */
+  std::vector<int> ornamentPitches;
 };
 
 /**

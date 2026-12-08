@@ -62,6 +62,12 @@ public:
    * until the performer's own tempo is known.
    */
   virtual double GetNominalBpm() const = 0;
+  /**
+   * The score's tempo at this chord, in quarter notes per minute, as marked:
+   * what its ornament is written out with (see WriteOutOrnament), the same
+   * whatever the tempo multiplier.
+   */
+  virtual double GetMarkedBpm() const = 0;
 
   //! The underlying engraving chord this represents (e.g. to map a hovered
   //! on-screen element back to its chord), or nullptr if it no longer

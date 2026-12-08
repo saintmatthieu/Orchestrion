@@ -324,6 +324,35 @@ void AutomaticOrchestrionPlayer::ScheduleNext()
     return;
   }
 
+  // What the recording played leaves out (a repeat): where it goes on, once
+  // the step before has lasted; or, if it ends there, the end.
+  if (m_tempoCurve && m_tempoCurveLeavesOut && m_tempoCurve->Skips(next->tick))
+  {
+    const RecordingBeat *const goOn = m_tempoCurve->NextPlayed(next->tick);
+    m_nextMs += next->deltaTicks > 0 ? StepMilliseconds(*next) : 0.0;
+    const auto due =
+        m_clockStart + std::chrono::duration_cast<PlayThread::Clock::duration>(
+                           std::chrono::duration<double, std::milli>{m_nextMs});
+    const int gen = m_generation;
+    Post(
+        [this, gen, tick = goOn ? std::optional{goOn->tick} : std::nullopt,
+         writtenTick = goOn ? goOn->writtenTick : 0]
+        {
+          if (gen != m_generation || !m_running)
+            return;
+          if (!tick)
+          {
+            DispatchStop();
+            return;
+          }
+          m_sequencer->GoToTickWithRepeats(*tick, writtenTick,
+                                           JumpReason::Recording);
+          ScheduleNext();
+        },
+        due);
+    return;
+  }
+
   if (next->deltaTicks > 0)
   {
     // The due time is accumulated on the play clock and the task is posted
@@ -398,11 +427,16 @@ void AutomaticOrchestrionPlayer::FireAndContinue(
 }
 
 void AutomaticOrchestrionPlayer::SetTempoCurve(
-    std::shared_ptr<const RecordingTimeline> timeline)
+    std::shared_ptr<const RecordingTimeline> timeline, bool leavesOut)
 {
   if (timeline && timeline->Empty())
     timeline.reset();
-  Post([this, timeline] { m_tempoCurve = timeline; });
+  Post(
+      [this, timeline, leavesOut]
+      {
+        m_tempoCurve = timeline;
+        m_tempoCurveLeavesOut = leavesOut;
+      });
 }
 
 double AutomaticOrchestrionPlayer::StepMilliseconds(

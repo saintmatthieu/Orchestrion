@@ -302,7 +302,8 @@ private:
    * The chord's ornament (`scheduled`) as performed, struck at `strikeMs`
    * of the performance, its steps as loud relative to `reference`; none if
    * it wasn't. Grace notes before the chord included: struck with the
-   * first, not ahead of the chord.
+   * first, not ahead of the chord. Left out (the chord struck once, nothing
+   * else): the chord alone.
    */
   std::optional<OrnamentSchedule>
   PerformedOrnament(const IChord &, const OrnamentSchedule &scheduled,

@@ -173,6 +173,76 @@ TEST(PerformancePlaybackTests, TellsWhatThePerformerLeftOut)
   EXPECT_FALSE(playback.performed->LeftOut(20 * quarter));
 }
 
+TEST(PerformancePlaybackTests, StrikesAgainANoteTheTranscriptionHeldOn)
+{
+  // E G E B: the second E, struck under the first still sounding, heard as
+  // one with it; the G held on over the B, which is played.
+  const std::vector<ScoreEvent> events{{0, {64}, 0},
+                                       {quarter, {67}, quarter},
+                                       {2 * quarter, {64}, 2 * quarter},
+                                       {3 * quarter, {71}, 3 * quarter}};
+  const std::vector<PerformedNote> notes{{1000.0, 2400.0, 64, 50},
+                                         {1500.0, 2700.0, 67, 40},
+                                         {2500.0, 2900.0, 71, 60}};
+  PerformanceAlignment alignment;
+  alignment.events.resize(4);
+  alignment.events[0] = {1000.0, {0}, {}};
+  alignment.events[1] = {1500.0, {1}, {}};
+  alignment.events[2] = {std::nullopt, {PerformanceAlignment::none}, {}};
+  alignment.events[3] = {2500.0, {2}, {}};
+  const auto playback = MakePerformancePlayback(events, notes, alignment);
+  ASSERT_TRUE(playback.performed);
+  const PerformedScore &performed = *playback.performed;
+  EXPECT_FALSE(performed.LeftOut(2 * quarter));
+  EXPECT_DOUBLE_EQ(*performed.Onset(2 * quarter, 64), 2000.0);
+  EXPECT_FLOAT_EQ(*performed.Velocity(2 * quarter, 64), 50 / 127.f);
+  EXPECT_DOUBLE_EQ(*performed.Onset(3 * quarter, 71), 2500.0);
+}
+
+TEST(PerformancePlaybackTests, LeavesOutANoteNotHeldOn)
+{
+  // As above, the first E let go of before the second.
+  const std::vector<ScoreEvent> events{{0, {64}, 0},
+                                       {quarter, {67}, quarter},
+                                       {2 * quarter, {64}, 2 * quarter},
+                                       {3 * quarter, {71}, 3 * quarter}};
+  const std::vector<PerformedNote> notes{{1000.0, 2050.0, 64, 50},
+                                         {1500.0, 2700.0, 67, 40},
+                                         {2500.0, 2900.0, 71, 60}};
+  PerformanceAlignment alignment;
+  alignment.events.resize(4);
+  alignment.events[0] = {1000.0, {0}, {}};
+  alignment.events[1] = {1500.0, {1}, {}};
+  alignment.events[2] = {std::nullopt, {PerformanceAlignment::none}, {}};
+  alignment.events[3] = {2500.0, {2}, {}};
+  const auto playback = MakePerformancePlayback(events, notes, alignment);
+  ASSERT_TRUE(playback.performed);
+  EXPECT_TRUE(playback.performed->LeftOut(2 * quarter));
+}
+
+TEST(PerformancePlaybackTests, LeavesOutAnOrnamentNoteHeldOn)
+{
+  // A mordent, C B C written out, played as one C held, then D.
+  ScoreEvent last{2 * 120, {72}, 2 * 120};
+  last.ornamentPitches = {72};
+  ScoreEvent lower{120, {71}, 120};
+  lower.ornamentPitches = {71};
+  const std::vector<ScoreEvent> events{
+      {0, {72}, 0}, lower, last, {quarter, {74}, quarter}};
+  const std::vector<PerformedNote> notes{{1000.0, 1450.0, 72, 70},
+                                         {1500.0, 1900.0, 74, 70}};
+  PerformanceAlignment alignment;
+  alignment.events.resize(4);
+  alignment.events[0] = {1000.0, {0}, {}};
+  alignment.events[1] = {std::nullopt, {PerformanceAlignment::none}, {}};
+  alignment.events[2] = {std::nullopt, {PerformanceAlignment::none}, {}};
+  alignment.events[3] = {1500.0, {1}, {}};
+  const auto playback = MakePerformancePlayback(events, notes, alignment);
+  ASSERT_TRUE(playback.performed);
+  EXPECT_FALSE(playback.performed->Onset(2 * 120, 72).has_value());
+  EXPECT_EQ(playback.performed->NotesBetween(0, quarter, {71, 72}).size(), 1u);
+}
+
 TEST(PerformancePlaybackTests, PlacesThePedalInTheScore)
 {
   const SkippedRepeat performance;
@@ -337,6 +407,11 @@ TEST(PerformancePlaybackTests, PlaysAnOrnamentAsPerformed)
   ASSERT_EQ(together->steps.size(), 2u);
   EXPECT_EQ(together->steps[0].pitches, (std::vector<int>{60, 64}));
   EXPECT_FALSE(PerformedOrnament({{0.0, 100.0, 60, 50}}, 0.0, 1.0, 0.5f));
+  // Struck at once: the ornament left out.
+  EXPECT_TRUE(StruckAtOnce({{0.0, 100.0, 60, 50}}));
+  EXPECT_TRUE(StruckAtOnce({{0.0, 100.0, 60, 50}, {10.0, 100.0, 64, 70}}));
+  EXPECT_FALSE(StruckAtOnce(
+      {{0.0, 100.0, 60, 50}, {10.0, 100.0, 64, 70}, {200.0, 300.0, 62, 60}}));
 }
 } // namespace
 } // namespace dgk

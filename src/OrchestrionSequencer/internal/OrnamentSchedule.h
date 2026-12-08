@@ -115,8 +115,9 @@ std::vector<WrittenNote> WriteOutOrnament(const Ornament &ornament,
                                           int nominalTicks, double ticksPerMs);
 
 /**
- * The ornament of `chord`, if any, written out at the score's tempo (see
- * above); a chord with nothing to write out is one note.
+ * The ornament of `chord`, if any, written out at the score's tempo as marked
+ * (see above, IChord::GetMarkedBpm); a chord with nothing to write out is one
+ * note.
  */
 std::vector<WrittenNote> WriteOutOrnament(const IChord &chord);
 
