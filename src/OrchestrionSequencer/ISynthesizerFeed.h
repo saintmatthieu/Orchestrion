@@ -44,8 +44,13 @@ class ISynthesizerFeed : MODULE_GLOBAL_EXPORT_INTERFACE
 public:
   virtual ~ISynthesizerFeed() = default;
 
-  /** On the sequencer's output thread, its only sender. */
-  virtual void send(const EventVariant &) = 0;
+  /**
+   * On the sequencer's output thread, its only sender. `when`: see
+   * TimedEvent.
+   */
+  virtual void
+  send(const EventVariant &,
+       std::optional<std::chrono::steady_clock::time_point> when) = 0;
 
   /**
    * A ring that every event sent from now on is pushed to, until the

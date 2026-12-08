@@ -199,6 +199,7 @@ void AutomaticOrchestrionPlayer::Stop()
 void AutomaticOrchestrionPlayer::Start()
 {
   m_running = true;
+  m_sequencer->SetTimed(true);
   ++m_generation;
   if (m_replayTake)
     StartReplay();
@@ -219,6 +220,7 @@ void AutomaticOrchestrionPlayer::Halt()
   // under way, so a mid-replay stop's releases aren't recorded as take
   // events: it ends on the main thread, once they are there.
   m_sequencer->AllNotesOff();
+  m_sequencer->SetTimed(m_followRunning);
   m_sequencer->WritePlayedLog();
   if (const unsigned replay = m_activeReplay)
     QMetaObject::invokeMethod(
@@ -556,6 +558,7 @@ void AutomaticOrchestrionPlayer::UpdateFollowing()
       m_followRunning = false;
       m_followNext.reset();
       m_sequencer->AllNotesOff();
+      m_sequencer->SetTimed(m_running);
       m_sequencer->SetSilent(false);
     }
     return;
@@ -590,6 +593,7 @@ void AutomaticOrchestrionPlayer::UpdateFollowing()
   if (!m_followRunning)
   {
     m_followRunning = true;
+    m_sequencer->SetTimed(true);
     m_sequencer->SetSilent(true);
     m_followNext.reset();
   }

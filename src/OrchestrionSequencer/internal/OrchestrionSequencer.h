@@ -193,6 +193,13 @@ public:
    * when it is: the notes and the pedal aren't sent out. Any thread.
    */
   void SetSilent(bool silent);
+  /**
+   * While timed, what is sent out is played by a clock (the automatic
+   * player's), not live: the synthesizers sound each event exactly as long
+   * after it was due as the others, a few ms, rather than as soon as they
+   * can, which is up to an audio block late. Any thread.
+   */
+  void SetTimed(bool timed);
   std::optional<PerformedTempo> PerformedTempoNow();
   /**
    * Moves the hand on, silently, to the first of its chords at or after the
@@ -566,7 +573,9 @@ private:
    * the observer. The only sender, so that what is sent stays in order (see
    * QueueOutput).
    */
-  void SendOutput(EventVariant);
+  /** `due`: when it was due, if it was. */
+  void SendOutput(EventVariant,
+                  std::optional<std::chrono::steady_clock::time_point> due);
   /** Output thread: sends what is queued and due. */
   void SendDueOutput();
   /**
@@ -675,6 +684,8 @@ private:
   /** Resolved here, on the main thread, for the output thread. */
   const std::shared_ptr<ISynthesizerFeed> m_synthesizerFeed;
   std::atomic<bool> m_silent = false;
+  /** See SetTimed. */
+  std::atomic<bool> m_timed = false;
   const mu::notation::IMasterNotation *const m_notation;
   /** The staff modes, as last told (see SetStaffModes). */
   Modes m_staffModes;

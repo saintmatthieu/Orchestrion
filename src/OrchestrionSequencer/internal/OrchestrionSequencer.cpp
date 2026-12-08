@@ -612,7 +612,8 @@ muse::async::Channel<AutoPlayEvent> OrchestrionSequencer::HandNoteEvents() const
   return m_handNoteEvent;
 }
 
-void OrchestrionSequencer::SendOutput(EventVariant event)
+void OrchestrionSequencer::SendOutput(
+    EventVariant event, std::optional<std::chrono::steady_clock::time_point> due)
 {
   if (m_silent && !std::holds_alternative<AllNotesOffEvent>(event))
     return;
@@ -636,7 +637,7 @@ void OrchestrionSequencer::SendOutput(EventVariant event)
       m_outputObserver(event);
   }
   if (m_synthesizerFeed)
-    m_synthesizerFeed->send(event);
+    m_synthesizerFeed->send(event, m_timed ? due : std::nullopt);
 }
 
 void OrchestrionSequencer::QueueOutput(
@@ -688,10 +689,12 @@ void OrchestrionSequencer::SendDueOutput()
   while (!m_output.queue.empty() &&
          (!m_output.queue.front().time || *m_output.queue.front().time <= now))
   {
+    // Due now if not before: sent when it is (its thread's clock).
+    const auto due = m_output.queue.front().time.value_or(now);
     EventVariant event = std::move(m_output.queue.front().event);
     m_output.queue.pop_front();
     lock.unlock();
-    SendOutput(std::move(event));
+    SendOutput(std::move(event), due);
     lock.lock();
   }
 }
@@ -1441,6 +1444,8 @@ void OrchestrionSequencer::GoToTickWithRepeats(int withRepeats,
   Jump(withoutRepeats, withRepeats, reason, [withRepeats](VoiceSequencer &voice)
        { return voice.GoToTickWithRepeats(withRepeats); });
 }
+
+void OrchestrionSequencer::SetTimed(bool timed) { m_timed = timed; }
 
 void OrchestrionSequencer::SetSilent(bool silent)
 {

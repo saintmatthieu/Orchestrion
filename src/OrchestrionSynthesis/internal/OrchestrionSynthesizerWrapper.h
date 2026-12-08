@@ -18,6 +18,7 @@
  */
 #pragma once
 
+#include "AudioBlockClock.h"
 #include "IOrchestrionSynthesizer.h"
 #include "OrchestrionCommon/OrchestrionIoc.h"
 #include "OrchestrionSequencer/ISynthesizerFeed.h"
@@ -95,5 +96,7 @@ private:
   std::unique_ptr<IOrchestrionSynthesizer> m_synthesizer;
   /** Read by process() only. */
   const std::shared_ptr<EventRing> m_events;
+  /** process()'s: where its blocks lie, to sound events when due. */
+  AudioBlockClock m_clock;
 };
 } // namespace dgk
