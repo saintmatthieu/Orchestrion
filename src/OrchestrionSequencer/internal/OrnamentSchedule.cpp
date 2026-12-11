@@ -227,19 +227,44 @@ std::vector<WrittenNote> WriteOutOrnament(const Ornament &ornament,
   return notes;
 }
 
+namespace
+{
+/**
+ * As marked: the notes written out don't change with the tempo multiplier,
+ * so that a performance is matched to the same notes at any speed.
+ */
+double MarkedTicksPerMs(const IChord &chord)
+{
+  constexpr double ticksPerQuarter = 480.0;
+  const double bpm = chord.GetMarkedBpm() > 0.0 ? chord.GetMarkedBpm() : 120.0;
+  return bpm * ticksPerQuarter / 60000.0;
+}
+
+int NominalTicks(const IChord &chord)
+{
+  return chord.GetEndTick().withRepeats - chord.GetBeginTick().withRepeats;
+}
+} // namespace
+
 std::vector<WrittenNote> WriteOutOrnament(const IChord &chord)
 {
-  const int nominalTicks =
-      chord.GetEndTick().withRepeats - chord.GetBeginTick().withRepeats;
   const Ornament *ornament = chord.GetOrnament();
   if (!ornament)
-    return {{chord.GetPitches(), nominalTicks}};
-  constexpr double ticksPerQuarter = 480.0;
-  // As marked: the notes written out don't change with the tempo multiplier,
-  // so that a performance is matched to the same notes at any speed.
-  const double bpm = chord.GetMarkedBpm() > 0.0 ? chord.GetMarkedBpm() : 120.0;
-  return WriteOutOrnament(*ornament, chord.GetPitches(), nominalTicks,
-                          bpm * ticksPerQuarter / 60000.0);
+    return {{chord.GetPitches(), NominalTicks(chord)}};
+  return WriteOutOrnament(*ornament, chord.GetPitches(), NominalTicks(chord),
+                          MarkedTicksPerMs(chord));
+}
+
+int WrittenAnticipation(const IChord &chord)
+{
+  const Ornament *ornament = chord.GetOrnament();
+  if (!ornament)
+    return 0;
+  const double ticksPerMs = MarkedTicksPerMs(chord);
+  const OrnamentSchedule schedule = ScheduleOrnament(
+      *ornament, chord.GetPitches(), NominalTicks(chord), ticksPerMs);
+  return static_cast<int>(
+      std::lround(schedule.anticipation.count() / 1000.0 * ticksPerMs));
 }
 
 double ArpeggioNoteMs(double ticksPerMs)

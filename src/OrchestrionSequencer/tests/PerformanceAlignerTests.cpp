@@ -134,6 +134,33 @@ TEST(PerformanceAlignerTests, LeavesMissedNotesOutAndWrongOnesAside)
   EXPECT_EQ(alignment.added, std::vector<size_t>{slip});
 }
 
+TEST(PerformanceAlignerTests, LetsARolledChordSpreadSlowly)
+{
+  // Quarters at 120 a minute, then a whole-note chord rolled over 1.4 s
+  // (the melody's note within it), then a quarter.
+  std::vector<ScoreEvent> events;
+  std::vector<PerformedNote> notes;
+  double ms = 1000.0;
+  for (int i = 0; i < 4; ++i, ms += 500.0)
+  {
+    events.push_back({i * quarter, {CMajor(i)}, i * quarter});
+    notes.push_back({ms, ms + 400.0, CMajor(i), 70});
+  }
+  ScoreEvent rolled{4 * quarter, {50, 55, 63, 70}, 4 * quarter};
+  rolled.rolled = true;
+  events.push_back(rolled);
+  events.push_back({8 * quarter, {72}, 8 * quarter});
+  notes.push_back({ms, ms + 2800.0, 50, 55});
+  notes.push_back({ms + 310.0, ms + 2800.0, 70, 80});
+  notes.push_back({ms + 750.0, ms + 2800.0, 55, 55});
+  notes.push_back({ms + 1400.0, ms + 2800.0, 63, 40});
+  notes.push_back({ms + 2000.0, ms + 2400.0, 72, 70});
+
+  const auto alignment = AlignPerformance(events, notes, nominalTicksPerMs);
+  EXPECT_EQ(alignment.events[4].notes, (std::vector<size_t>{4, 6, 7, 5}));
+  EXPECT_TRUE(alignment.added.empty());
+}
+
 TEST(PerformanceAlignerTests, GivesATrillAllItsNotes)
 {
   // A half-note trill on C, then E.

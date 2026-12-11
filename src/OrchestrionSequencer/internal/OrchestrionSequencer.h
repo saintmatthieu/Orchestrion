@@ -306,6 +306,12 @@ private:
   };
 
   /**
+   * Where the chord is struck playing the performance: with the first of its
+   * graces before it the performer played, if any (see
+   * PerformedScore::StruckFrom).
+   */
+  static int PerformedStrikeTick(const IChord &, const PerformedScore &);
+  /**
    * The chord's ornament (`scheduled`) as performed, struck at `strikeMs`
    * of the performance, its steps as loud relative to `reference`; none if
    * it wasn't. Grace notes before the chord included: struck with the

@@ -122,6 +122,13 @@ std::vector<WrittenNote> WriteOutOrnament(const Ornament &ornament,
 std::vector<WrittenNote> WriteOutOrnament(const IChord &chord);
 
 /**
+ * How far ahead of `chord` its ornament written out (see above) begins, in
+ * ticks: its graces before it, played ahead of the beat (see
+ * OrnamentSchedule::anticipation), not an appoggiatura's.
+ */
+int WrittenAnticipation(const IChord &chord);
+
+/**
  * The time between the notes of a rolled chord (an arpeggio), in ticks: a
  * 64th, as quick grace notes.
  */

@@ -48,9 +48,15 @@ struct ScoreEvent
   bool rolled = false;
   /**
    * Of `pitches`, those struck here only as an ornament's notes after its
-   * first (written out): the performer's to play as they like.
+   * first, or graces ahead of their chord (written out): the performer's to
+   * play as they like.
    */
   std::vector<int> ornamentPitches;
+  /**
+   * Whether all struck here are graces played ahead of a chord that begins
+   * later (see OrnamentSchedule::anticipation).
+   */
+  bool ahead = false;
 };
 
 /**

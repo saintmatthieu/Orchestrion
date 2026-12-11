@@ -458,19 +458,31 @@ void OrchestrionSequencer::SendTransitions(
       const auto strikeMs =
           PerformanceStrikeMs(*present, *performed, handStrikeMs);
       const double msScale = PerformanceMsScale(*present, *performed);
+      const int struckTick = PerformedStrikeTick(*present, *performed);
+      double maxDelayUs = 1e6;
+      if (present->GetRoll())
+        if (const auto ticksPerMs = performed->TicksPerMsAt(tick))
+          maxDelayUs = std::max(
+              maxDelayUs,
+              0.5 * (present->GetEndTick().withRepeats - tick) / *ticksPerMs *
+                  msScale * 1000.0);
       for (NoteEvent &event : voiceOutput)
         if (event.type == NoteEventType::noteOn)
         {
+          // Struck with a grace before the chord, as loud as it was.
+          auto velocity = performed->Velocity(tick, event.pitch);
+          if (!velocity)
+            velocity = performed->Velocity(struckTick, event.pitch);
           event.velocity = std::clamp(
-              event.velocity *
-                  performed->Velocity(tick, event.pitch).value_or(unknown) /
-                  reference,
-              0.f, 1.f);
-          // Not later than a second, whatever the alignment says.
+              event.velocity * velocity.value_or(unknown) / reference, 0.f,
+              1.f);
+          // Not later than a second, whatever the alignment says; a
+          // rolled chord's notes, within half of it, as the alignment lets
+          // them come.
           if (const auto onset = performed->Onset(tick, event.pitch);
               onset && strikeMs && *onset > *strikeMs)
             delays[event.pitch] = std::chrono::microseconds{std::llround(
-                std::min((*onset - *strikeMs) * msScale * 1000.0, 1e6))};
+                std::min((*onset - *strikeMs) * msScale * 1000.0, maxDelayUs))};
         }
       // A roll is as performed.
       arpeggio.reset();
@@ -555,7 +567,7 @@ std::optional<double> OrchestrionSequencer::PerformanceStrikeMs(
     std::optional<double> handStrikeMs) const
 {
   if (m_performanceRate)
-    return performed.StrikeMs(chord.GetBeginTick().withRepeats);
+    return performed.StrikeMs(PerformedStrikeTick(chord, performed));
   return handStrikeMs;
 }
 
@@ -571,6 +583,13 @@ OrchestrionSequencer::PerformanceMsScale(const IChord &chord,
   return 1.0;
 }
 
+int OrchestrionSequencer::PerformedStrikeTick(
+    const IChord &chord, const PerformedScore &performed)
+{
+  return performed.StruckFrom(chord.GetBeginTick().withRepeats,
+                              WrittenAnticipation(chord));
+}
+
 std::optional<OrnamentSchedule> OrchestrionSequencer::PerformedOrnament(
     const IChord &chord, const OrnamentSchedule &scheduled,
     const PerformedScore &performed, float reference,
@@ -582,7 +601,8 @@ std::optional<OrnamentSchedule> OrchestrionSequencer::PerformedOrnament(
       pitches.insert(step.pitches.begin(), step.pitches.end());
   const int begin = chord.GetBeginTick().withRepeats;
   const std::vector<PerformedNote> notes =
-      performed.NotesBetween(begin, chord.GetEndTick().withRepeats, pitches);
+      performed.NotesBetween(begin, chord.GetEndTick().withRepeats, pitches,
+                             WrittenAnticipation(chord));
   if (notes.empty())
     return std::nullopt;
   if (StruckAtOnce(notes))
@@ -1739,11 +1759,17 @@ int OrchestrionSequencer::AnticipationTicks(const Hand &hand,
       continue;
     const OrnamentSchedule schedule = ScheduleChord(*chord);
     // As performed, grace notes before the chord are struck when the
-    // performer struck the first: its event's time.
-    if (m_performed &&
-        PerformedOrnament(*chord, schedule, *m_performed, 1.f,
-                          m_performed->StrikeMs(strike.withRepeats)))
-      continue;
+    // performer struck the first: that event's.
+    if (m_performed)
+    {
+      const int struck = PerformedStrikeTick(*chord, *m_performed);
+      if (PerformedOrnament(*chord, schedule, *m_performed, 1.f,
+                            m_performed->StrikeMs(struck)))
+      {
+        ticks = std::max(ticks, strike.withRepeats - struck);
+        continue;
+      }
+    }
     // Back from the schedule's time to ticks at the tempo it was timed with.
     const double ms = schedule.anticipation.count() / 1000.0;
     ticks =

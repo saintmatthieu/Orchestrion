@@ -50,10 +50,13 @@ constexpr double kRepeatSkip = 15.0;
 constexpr double kLaterPass = 0.5;
 /**
  * A note joins its chord free within this long of the chord's first note,
- * then at kLateJoinPerMs. A rolled chord is spread at the performer's will.
+ * then at kLateJoinPerMs. A rolled chord is spread at the performer's will:
+ * as slowly as over this much of the time until the next event, at the
+ * tempo so far, if that is longer.
  */
 constexpr double kChordSpreadMs = 120.0;
 constexpr double kRolledSpreadMs = 400.0;
+constexpr double kRolledSpreadShare = 0.5;
 constexpr double kLateJoinPerMs = 0.02;
 /**
  * The timing of a move, from the event's first note to the next's: this
@@ -235,8 +238,16 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
         if (const int index = UnplayedIndex(*current, path.played, note.pitch);
             index >= 0)
         {
-          const double spread =
-              current->rolled ? kRolledSpreadMs : kChordSpreadMs;
+          double spread = kChordSpreadMs;
+          if (current->rolled)
+          {
+            spread = kRolledSpreadMs;
+            if (from + 1 < numEvents)
+              spread = std::max(spread, kRolledSpreadShare *
+                                            (events[from + 1].tick -
+                                             current->tick) *
+                                            path.msPerTick);
+          }
           const double late =
               std::max(0.0, note.onsetMs - path.startMs - spread);
           Path joined = path;

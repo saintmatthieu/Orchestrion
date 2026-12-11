@@ -42,12 +42,20 @@ public:
    */
   std::optional<float> Velocity(int tick, int pitch) const;
   /**
-   * The notes performed of `pitches` at the events from `begin` to before
-   * `end` (ticks with repeats), the notes of a trill beginning there
-   * included: an ornament's, in time order.
+   * The notes performed of `pitches` at the events of a chord from `begin`
+   * to before `end` (ticks with repeats), the notes of a trill beginning
+   * there included, and its graces played up to `ahead` ticks before it
+   * (not those of a chord after it): an ornament's, in time order.
    */
   std::vector<PerformedNote> NotesBetween(int begin, int end,
-                                          const std::set<int> &pitches) const;
+                                          const std::set<int> &pitches,
+                                          int ahead = 0) const;
+  /**
+   * Where a chord at `begin` (ticks with repeats), its graces written up to
+   * `ahead` ticks before it, was struck: with the first of them performed,
+   * if any was; else at `begin`.
+   */
+  int StruckFrom(int begin, int ahead) const;
   /**
    * When to let go of a chord struck at `begin` (ticks with repeats), to
    * end before `end`, of `pitches`: when the last of the performer's notes
@@ -105,6 +113,8 @@ private:
     /** Those of a trill beginning there, but its first. */
     std::vector<PerformedNote> trill;
     std::optional<double> ms;
+    /** See ScoreEvent::ahead. */
+    bool ahead = false;
   };
   std::map<int, Event> m_events;
   /** All the notes performed, by onset. */
@@ -148,9 +158,9 @@ bool StruckAtOnce(const std::vector<PerformedNote> &notes);
  * those struck together, each starting when it did after the strike, by
  * `msScale` (the time now for a ms of the performance's), the last held.
  * What was played before the strike is cut short: the step under way then
- * is the first. Each step as loud, relative to `reference` (the strike's
- * velocity, 0 to 1), as its loudest note was. None if fewer than two steps
- * are left.
+ * is the first; one begun after it is waited for, in silence. Each step as
+ * loud, relative to `reference` (the strike's velocity, 0 to 1), as its
+ * loudest note was. None if fewer than two steps are left.
  */
 std::optional<OrnamentSchedule>
 PerformedOrnament(const std::vector<PerformedNote> &notes, double strikeMs,

@@ -241,14 +241,17 @@ int PerformedScore::PlayedPitch(int tick, int pitch) const
 }
 
 std::vector<PerformedNote>
-PerformedScore::NotesBetween(int begin, int end,
-                             const std::set<int> &pitches) const
+PerformedScore::NotesBetween(int begin, int end, const std::set<int> &pitches,
+                             int ahead) const
 {
   std::vector<PerformedNote> notes;
-  for (auto event = m_events.lower_bound(begin);
+  for (auto event = m_events.lower_bound(begin - ahead);
        event != m_events.end() && event->first < end; ++event)
   {
     const Event &struck = event->second;
+    // A later chord's graces.
+    if (struck.ahead && event->first >= begin)
+      continue;
     for (size_t i = 0; i < struck.struck.size(); ++i)
       if (pitches.count(struck.scorePitches[i]))
         notes.push_back(struck.struck[i]);
@@ -260,6 +263,14 @@ PerformedScore::NotesBetween(int begin, int end,
             [](const PerformedNote &a, const PerformedNote &b)
             { return a.onsetMs < b.onsetMs; });
   return notes;
+}
+
+int PerformedScore::StruckFrom(int begin, int ahead) const
+{
+  const auto first = m_events.lower_bound(begin - ahead);
+  return first != m_events.end() && first->first < begin && first->second.ahead
+             ? first->first
+             : begin;
 }
 
 bool PerformedScore::LeftOut(int tick) const
@@ -363,6 +374,7 @@ PerformanceBuilder::Make(const std::vector<ScoreEvent> &events,
     for (const PerformedNote &note : struck.struck)
       struck.ms = std::min(struck.ms.value_or(note.onsetMs), note.onsetMs);
     const std::optional<double> strikeMs = struck.ms;
+    struck.ahead = event.ahead;
     if (!struck.struck.empty() || !struck.trill.empty())
       performed->m_events[event.tick] = std::move(struck);
 
@@ -473,13 +485,21 @@ PerformedOrnament(const std::vector<PerformedNote> &notes, double strikeMs,
     return std::nullopt;
 
   OrnamentSchedule schedule;
+  // Begun after the strike: waited for, silently.
+  const bool waited = steps[first].onsetMs - strikeMs > kTogetherMs;
+  if (waited)
+    schedule.steps.push_back(
+        {{},
+         std::chrono::microseconds{std::llround(
+             (steps[first].onsetMs - strikeMs) * msScale * 1000.0)}});
   for (size_t i = first; i < steps.size(); ++i)
   {
     TimedOrnamentStep step;
     step.pitches = steps[i].pitches;
     std::sort(step.pitches.begin(), step.pitches.end());
-    // From the strike, the first; then from its own start.
-    const double start = i == first ? strikeMs : steps[i].onsetMs;
+    // From the strike, the first, unless waited for; then from its own start.
+    const double start =
+        i == first && !waited ? strikeMs : steps[i].onsetMs;
     if (i + 1 < steps.size())
       step.duration = std::chrono::microseconds{
           std::llround((steps[i + 1].onsetMs - start) * msScale * 1000.0)};

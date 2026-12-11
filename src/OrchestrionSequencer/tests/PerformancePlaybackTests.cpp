@@ -243,6 +243,38 @@ TEST(PerformancePlaybackTests, LeavesOutAnOrnamentNoteHeldOn)
   EXPECT_EQ(playback.performed->NotesBetween(0, quarter, {71, 72}).size(), 1u);
 }
 
+TEST(PerformancePlaybackTests, GivesAChordItsGracesAhead)
+{
+  // E held, then F with two graces ahead of it, D# and E, played.
+  ScoreEvent first{360, {63}, 360};
+  first.ahead = true;
+  first.ornamentPitches = {63};
+  ScoreEvent second{420, {64}, 420};
+  second.ahead = true;
+  second.ornamentPitches = {64};
+  const std::vector<ScoreEvent> events{
+      {0, {64}, 0}, first, second, {quarter, {65}, quarter}};
+  const std::vector<PerformedNote> notes{{1000.0, 1700.0, 64, 70},
+                                         {1700.0, 1850.0, 63, 60},
+                                         {1850.0, 2000.0, 64, 65},
+                                         {2000.0, 2400.0, 65, 70}};
+  PerformanceAlignment alignment;
+  alignment.events.resize(4);
+  for (size_t i = 0; i < 4; ++i)
+    alignment.events[i] = {notes[i].onsetMs, {i}, {}};
+  const auto playback = MakePerformancePlayback(events, notes, alignment);
+  ASSERT_TRUE(playback.performed);
+  const PerformedScore &performed = *playback.performed;
+  // Not the E's: the F's, from ahead of it.
+  EXPECT_EQ(performed.NotesBetween(0, quarter, {63, 64, 65}).size(), 1u);
+  EXPECT_EQ(performed.NotesBetween(quarter, 2 * quarter, {63, 64, 65}, 120)
+                .size(),
+            3u);
+  EXPECT_EQ(performed.StruckFrom(quarter, 120), 360);
+  // No grace ahead of the E.
+  EXPECT_EQ(performed.StruckFrom(0, 120), 0);
+}
+
 TEST(PerformancePlaybackTests, PlacesThePedalInTheScore)
 {
   const SkippedRepeat performance;
@@ -399,6 +431,15 @@ TEST(PerformancePlaybackTests, PlaysAnOrnamentAsPerformed)
   EXPECT_EQ(late->steps[0].pitches, std::vector<int>{CMajor(2)});
   EXPECT_EQ(late->steps[0].duration, std::chrono::milliseconds{50});
   EXPECT_EQ(late->steps[1].duration, std::chrono::milliseconds{100});
+  // Struck before it began: waited for, in silence, at half speed.
+  const auto early = PerformedOrnament(
+      {trill.notes.begin(), trill.notes.begin() + 7}, 800.0, 2.0, 80 / 127.f);
+  ASSERT_TRUE(early);
+  ASSERT_EQ(early->steps.size(), 8u);
+  EXPECT_TRUE(early->steps[0].pitches.empty());
+  EXPECT_EQ(early->steps[0].duration, std::chrono::milliseconds{400});
+  EXPECT_EQ(early->steps[1].pitches, std::vector<int>{CMajor(2)});
+  EXPECT_EQ(early->steps[1].duration, std::chrono::milliseconds{200});
   // Notes struck together are one step; one step is no ornament.
   const auto together = PerformedOrnament(
       {{0.0, 100.0, 60, 50}, {10.0, 100.0, 64, 70}, {200.0, 300.0, 62, 60}},
