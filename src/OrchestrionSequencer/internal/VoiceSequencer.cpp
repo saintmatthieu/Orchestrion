@@ -177,6 +177,8 @@ std::optional<ChordTransition> VoiceSequencer::GoToFirstChord(
                                  : m_gestures[m_index]->AsChord();
   m_onImplicitRest = true;
 
+  // No chord from there on: past the last, not left where it was, in the past.
+  m_index = m_numGestures;
   for (auto i = 0; i < m_gestures.size(); ++i)
     if (m_gestures[i]->AsChord() && reached(m_gestures[i]->GetBeginTick()))
     {
