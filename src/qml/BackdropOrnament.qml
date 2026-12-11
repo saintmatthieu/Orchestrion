@@ -44,6 +44,8 @@ Item {
     property bool titleHintShown: false
 
     signal titleClicked()
+    // A right click on the title, at (x, y) of the ornament.
+    signal titleContextMenuRequested(real x, real y)
 
     readonly property bool titleHovered: titleMouse.containsMouse
 
@@ -220,6 +222,14 @@ Item {
                 - row.y
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.titleClicked()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+                const at = mapToItem(root, mouse.x, mouse.y)
+                root.titleContextMenuRequested(at.x, at.y)
+            } else {
+                root.titleClicked()
+            }
+        }
     }
 }

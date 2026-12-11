@@ -568,6 +568,22 @@ ApplicationWindow {
                         titleHintShown: notationPaintView.controlsVisible
                                         || nextBand.atEnd && !scoreShelfHint.shelfKnown
                         onTitleClicked: scoreShelf.open()
+                        onTitleContextMenuRequested: function(x, y) {
+                            if (scoreShelfModel.currentPath !== "")
+                                titleMenu.popup(topOrnament, x, y)
+                        }
+                        // The open score's file.
+                        OrchestrionMenu {
+                            id: titleMenu
+                            OrchestrionMenuItem {
+                                text: qsTr("Show in folder")
+                                onTriggered: scoreShelfModel.revealScore(scoreShelfModel.currentPath)
+                            }
+                            OrchestrionMenuItem {
+                                text: qsTr("Copy path")
+                                onTriggered: scoreShelfModel.copyPath(scoreShelfModel.currentPath)
+                            }
+                        }
                     }
 
                     // While a recording of the score is watched: room for
