@@ -18,6 +18,7 @@
  */
 #include "OrchestrionSynthesizerWrapper.h"
 #include "OrchestrionCommon/LatencyTrace.h"
+#include "OrchestrionCommon/OfflineRendering.h"
 
 #include <log.h>
 
@@ -126,22 +127,73 @@ muse::audio::samples_t
 OrchestrionSynthesizerWrapper::process(float *buffer,
                                        muse::audio::samples_t samplesPerChannel)
 {
-  // What the sequencer sent since the last block, at its start
-  if (m_events &&
-      !m_events->drain([this](const EventVariant &event)
-                       { processEvent(event); }) &&
-      m_synthesizer)
-    // Not read for a long while, events were dropped
+  // Not read for a long while, events were dropped
+  if (m_events && m_events->skipIfOverflowed() && m_synthesizer)
     m_synthesizer->allNotesOff();
   if (!m_synthesizer)
+  {
+    if (m_events)
+      while (m_events->front())
+        m_events->pop();
     return 0;
+  }
   static bool renderingLogged = false;
   if (!renderingLogged)
   {
     renderingLogged = true;
     LOGI() << "The audio engine is rendering the Orchestrion synthesizer";
   }
-  return m_synthesizer->process(buffer, samplesPerChannel);
+
+  // Where the block lies: rendering offline, on the main thread's clock.
+  using Clock = AudioBlockClock::Clock;
+  const Clock::time_point now =
+      offlineRendering.audioPath.empty()
+          ? Clock::now()
+          : Clock::time_point{Clock::duration{offlineRendering.blockStart}};
+  const double sampleRate = m_outputSpec.sampleRate;
+  const Clock::time_point blockStart =
+      m_clock.Begin(now, samplesPerChannel, sampleRate);
+  const Clock::duration delay = m_clock.Delay();
+
+  // The block rendered up to each event, which is then taken: what the
+  // sequencer sent since the last block, at its start; or, if it was due at
+  // a time, at the frame it is due, `delay` later (one due after this block
+  // waits, and so does what was sent after it).
+  constexpr auto channels = IOrchestrionSynthesizer::numChannels;
+  muse::audio::samples_t rendered = 0;
+  bool produced = false;
+  const auto renderUpTo = [&](muse::audio::samples_t frame)
+  {
+    if (frame <= rendered)
+      return;
+    float *const at = buffer + rendered * channels;
+    const auto count = frame - rendered;
+    const auto done = m_synthesizer->process(at, count);
+    if (done < count)
+      std::fill(at + done * channels, at + count * channels, 0.f);
+    produced |= done > 0;
+    rendered = frame;
+  };
+  while (const TimedEvent *const next = m_events ? m_events->front() : nullptr)
+  {
+    muse::audio::samples_t frame = rendered;
+    if (next->when)
+    {
+      const double offset =
+          std::chrono::duration<double>(*next->when + delay - blockStart)
+              .count() *
+          sampleRate;
+      if (offset >= samplesPerChannel)
+        break;
+      frame = std::max(rendered, static_cast<muse::audio::samples_t>(
+                                     std::max(0.0, std::floor(offset))));
+    }
+    renderUpTo(frame);
+    processEvent(next->event);
+    m_events->pop();
+  }
+  renderUpTo(samplesPerChannel);
+  return produced ? samplesPerChannel : 0;
 }
 
 std::string OrchestrionSynthesizerWrapper::name() const

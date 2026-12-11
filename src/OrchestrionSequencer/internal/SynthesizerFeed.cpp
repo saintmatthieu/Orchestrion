@@ -31,7 +31,9 @@ namespace
 constexpr std::size_t ringCapacity = 4096;
 } // namespace
 
-void SynthesizerFeed::send(const EventVariant &event)
+void SynthesizerFeed::send(
+    const EventVariant &event,
+    std::optional<std::chrono::steady_clock::time_point> when)
 {
   std::scoped_lock lock{m_mutex};
   // Those let go of are forgotten as the events come
@@ -41,7 +43,7 @@ void SynthesizerFeed::send(const EventVariant &event)
                   const std::shared_ptr<EventRing> ring = weak.lock();
                   if (!ring)
                     return true;
-                  ring->push(event);
+                  ring->push(event, when);
                   return false;
                 });
 }

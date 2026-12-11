@@ -33,6 +33,11 @@ function openScore(path) {
     command("command://orchestrion/open-score", { path: path })
 }
 
+// A downloaded score of Rolls, by its id
+function openRollsScore(id) {
+    command("command://orchestrion/open-score", { rolls: id })
+}
+
 function toggleFullScreen() {
     command("command://orchestrion/fullscreen")
 }
@@ -129,12 +134,13 @@ function tap(key, ms) {
 
 // Returns once the player has stopped, e.g. at the end of the score
 function waitUntilStopped() {
-    api.commands.dispatch("command://orchestrion/wait-until-stopped", {}, 10 * 60 * 1000)
+    api.commands.dispatch("command://orchestrion/wait-until-stopped", {}, 30 * 60 * 1000)
 }
 
 module.exports = {
     command: command,
     openScore: openScore,
+    openRollsScore: openRollsScore,
     toggleFullScreen: toggleFullScreen,
     togglePlay: togglePlay,
     rewind: rewind,

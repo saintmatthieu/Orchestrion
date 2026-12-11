@@ -46,12 +46,17 @@ constexpr double kLateStart = 2.0;
 constexpr int kMaxAdvance = 6;
 /** Skipping a repeat: going on where the score goes on once played through. */
 constexpr double kRepeatSkip = 15.0;
+/** Skipping a repeat to a pass after another that would do as well. */
+constexpr double kLaterPass = 0.5;
 /**
  * A note joins its chord free within this long of the chord's first note,
- * then at kLateJoinPerMs. A rolled chord is spread at the performer's will.
+ * then at kLateJoinPerMs. A rolled chord is spread at the performer's will:
+ * as slowly as over this much of the time until the next event, at the
+ * tempo so far, if that is longer.
  */
 constexpr double kChordSpreadMs = 120.0;
 constexpr double kRolledSpreadMs = 400.0;
+constexpr double kRolledSpreadShare = 0.5;
 constexpr double kLateJoinPerMs = 0.02;
 /**
  * The timing of a move, from the event's first note to the next's: this
@@ -71,6 +76,12 @@ constexpr double kMinTempoRatio = 0.25;
 constexpr double kMaxTempoRatio = 4.0;
 /** Paths this much costlier than the best are dropped. */
 constexpr double kBeam = 60.0;
+/**
+ * The paths kept at each event, the cheapest: an event reached at another
+ * time (another of the performer's notes its first) may turn out the better
+ * by the timing of the notes after it.
+ */
+constexpr size_t kPathsPerEvent = 4;
 
 enum class Step
 {
@@ -186,22 +197,40 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
   const double nominalMsPerTick = 1.0 / nominalTicksPerMs;
   std::vector<Link> links;
   links.reserve(notes.size() * 8);
-  std::map<int, Path> paths;
-  paths[-1] = {0.0, -1, notes.front().onsetMs, nominalMsPerTick};
+  std::vector<Path> paths;
+  paths.push_back({0.0, -1, notes.front().onsetMs, nominalMsPerTick});
 
   for (size_t j = 0; j < notes.size(); ++j)
   {
     const PerformedNote &note = notes[j];
-    std::map<int, Path> next;
+    std::map<int, std::vector<Path>> next;
     const auto offer = [&](const Path &path)
     {
-      const auto it = next.find(path.event);
-      if (it == next.end() || path.cost < it->second.cost)
-        next[path.event] = path;
+      std::vector<Path> &kept = next[path.event];
+      // In the same state (begun with the same note, the same of its pitches
+      // played), the cheaper.
+      for (Path &other : kept)
+        if (other.startMs == path.startMs && other.played == path.played)
+        {
+          if (path.cost < other.cost)
+            other = path;
+          return;
+        }
+      if (kept.size() < kPathsPerEvent)
+      {
+        kept.push_back(path);
+        return;
+      }
+      const auto costliest = std::max_element(kept.begin(), kept.end(),
+                                              [](const Path &a, const Path &b)
+                                              { return a.cost < b.cost; });
+      if (path.cost < costliest->cost)
+        *costliest = path;
     };
 
-    for (const auto &[from, path] : paths)
+    for (const Path &path : paths)
     {
+      const int from = path.event;
       const ScoreEvent *current = from >= 0 ? &events[from] : nullptr;
       if (current)
       {
@@ -209,8 +238,16 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
         if (const int index = UnplayedIndex(*current, path.played, note.pitch);
             index >= 0)
         {
-          const double spread =
-              current->rolled ? kRolledSpreadMs : kChordSpreadMs;
+          double spread = kChordSpreadMs;
+          if (current->rolled)
+          {
+            spread = kRolledSpreadMs;
+            if (from + 1 < numEvents)
+              spread = std::max(spread, kRolledSpreadShare *
+                                            (events[from + 1].tick -
+                                             current->tick) *
+                                            path.msPerTick);
+          }
           const double late =
               std::max(0.0, note.onsetMs - path.startMs - spread);
           Path joined = path;
@@ -227,11 +264,13 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
           trilled.pending = {path.link, j, from, Step::trill};
           offer(trilled);
         }
-        Path extra = path;
-        extra.cost += kExtra;
-        extra.pending = {path.link, j, from, Step::extra};
-        offer(extra);
       }
+      // A note the score has no place for, before the performance starts
+      // too: a transcription's ghost note, say, ahead of the first chord.
+      Path extra = path;
+      extra.cost += kExtra;
+      extra.pending = {path.link, j, from, Step::extra};
+      offer(extra);
 
       const double leftUnplayed =
           current ? kMissingPitch * CountUnplayed(*current, path.played) : 0.0;
@@ -282,32 +321,46 @@ PerformanceAlignment AlignPerformance(const std::vector<ScoreEvent> &events,
       {
         const auto written = byWrittenTick.upper_bound(current->writtenTick);
         if (written != byWrittenTick.end())
+        {
+          // The earliest pass, unless the notes say otherwise: a repeat
+          // skipped is the first pass of what follows that is played.
+          double laterPass = 0.0;
           for (const int to : written->second)
             if (to > last)
-              moveTo(to, written->first - current->writtenTick, kRepeatSkip);
+            {
+              moveTo(to, written->first - current->writtenTick,
+                     kRepeatSkip + laterPass);
+              laterPass += kLaterPass;
+            }
+        }
       }
     }
 
     double cheapest = std::numeric_limits<double>::infinity();
-    for (const auto &[event, path] : next)
-      cheapest = std::min(cheapest, path.cost);
+    for (const auto &[event, kept] : next)
+      for (const Path &path : kept)
+        cheapest = std::min(cheapest, path.cost);
     paths.clear();
-    for (auto &[event, path] : next)
-      if (path.cost <= cheapest + kBeam)
-      {
-        links.push_back(path.pending);
-        path.link = static_cast<int>(links.size()) - 1;
-        paths.emplace(event, path);
-      }
+    for (auto &[event, kept] : next)
+      for (Path &path : kept)
+        if (path.cost <= cheapest + kBeam)
+        {
+          links.push_back(path.pending);
+          path.link = static_cast<int>(links.size()) - 1;
+          paths.push_back(path);
+        }
   }
 
   // The cheapest path, the score left unplayed after it counted.
   const Path *best = nullptr;
   double finalCost = std::numeric_limits<double>::infinity();
-  for (const auto &[event, path] : paths)
+  for (const Path &path : paths)
   {
+    const int event = path.event;
     const double cost =
-        path.cost + kMissingPitch * CountUnplayed(events[event], path.played) +
+        path.cost +
+        (event >= 0 ? kMissingPitch * CountUnplayed(events[event], path.played)
+                    : 0.0) +
         missingCost[events.size()] - missingCost[event + 1];
     if (cost < finalCost)
     {

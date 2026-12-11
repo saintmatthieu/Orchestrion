@@ -450,6 +450,12 @@ double MuseChord::GetNominalBpm() const
   return score ? score->multipliedTempo(m_segment.tick()).val * 60.0 : 120.0;
 }
 
+double MuseChord::GetMarkedBpm() const
+{
+  const auto score = m_segment.score();
+  return score ? score->tempo(m_segment.tick()).val * 60.0 : 120.0;
+}
+
 const me::Chord *MuseChord::GetEngravingChord() const
 {
   return EngravingChord(m_segment, m_track);

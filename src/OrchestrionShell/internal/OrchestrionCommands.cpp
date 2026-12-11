@@ -210,7 +210,9 @@ OrchestrionCommandsRegister::commandInfoList() const
         muse::rcommand::InputSchema(
             {{"path", muse::rcommand::Arg(
                           muse::rcommand::DataType::String,
-                          u"Absolute, or relative to the bundled scores")}}),
+                          u"Absolute, or relative to the bundled scores")},
+             {"rolls", muse::rcommand::Arg(muse::rcommand::DataType::String,
+                                           u"Or a downloaded Rolls score's id")}}),
         muse::rcommand::Decoration());
     const muse::rcommand::InputSchema controlSchema(
         {{"control", muse::rcommand::Arg(
@@ -568,8 +570,11 @@ muse::Ret OrchestrionCommands::openScore(const muse::rcommand::Params &params)
 {
   const auto it = params.find("path");
   const QString arg = it == params.end() ? QString() : it->second.toQString();
+  const auto rolls = params.find("rolls");
   const QString path =
-      QFileInfo{arg}.isAbsolute()
+      rolls != params.end() && !rolls->second.toQString().isEmpty()
+          ? rollsLibrary()->localPath(rolls->second.toQString())
+      : QFileInfo{arg}.isAbsolute()
           ? arg
           : (globalConfiguration()->appDataPath() + "scores/" + arg)
                 .toQString();

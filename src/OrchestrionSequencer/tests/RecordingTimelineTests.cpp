@@ -115,6 +115,33 @@ TEST(RecordingTimelineTests, TakesTheOtherPassOfWhatIsSkipped)
   EXPECT_DOUBLE_EQ(*timeline.SecondsPerTick(5 * bar), 1.0 / quarter);
 }
 
+TEST(RecordingTimelineTests, TellsWhatTheRecordingLeavesOut)
+{
+  // Bars A B A B A, played as in TakesTheOtherPassOfWhatIsSkipped: the
+  // first A, then the second B, and no further.
+  const int bar = 4 * quarter;
+  const RecordingTimeline timeline{WithSkip().Beats(),
+                                   {{0, 0, bar},
+                                    {bar, bar, bar},
+                                    {2 * bar, 0, bar},
+                                    {3 * bar, bar, bar},
+                                    {4 * bar, 0, bar}}};
+  EXPECT_FALSE(timeline.Skips(0));
+  EXPECT_FALSE(timeline.Skips(3 * quarter + quarter / 2));
+  // From where the beat before the skip ends, to within a beat of where
+  // the recording goes on (grace notes).
+  EXPECT_TRUE(timeline.Skips(bar));
+  EXPECT_TRUE(timeline.Skips(11 * quarter - 1));
+  EXPECT_FALSE(timeline.Skips(11 * quarter + quarter / 2));
+  EXPECT_FALSE(timeline.Skips(12 * quarter));
+  // Past the end: what no pass played, played; another pass of what was,
+  // not.
+  EXPECT_FALSE(timeline.Skips(14 * quarter + quarter / 2));
+  EXPECT_TRUE(timeline.Skips(4 * bar));
+  // Nothing before the recording starts.
+  EXPECT_FALSE(WithSkip().Skips(-quarter));
+}
+
 TEST(RecordingTimelineTests, SmoothsTheNoiseOfTaps)
 {
   // Steady beats a second apart, the third tapped 150 ms late; a skip

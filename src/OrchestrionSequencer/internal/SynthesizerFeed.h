@@ -32,7 +32,8 @@ namespace dgk
 class SynthesizerFeed : public ISynthesizerFeed
 {
 public:
-  void send(const EventVariant &) override;
+  void send(const EventVariant &,
+            std::optional<std::chrono::steady_clock::time_point>) override;
   std::shared_ptr<EventRing> connect() override;
 
 private:

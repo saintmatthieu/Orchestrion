@@ -287,6 +287,9 @@ qt_add_qml_module(Orchestrion
     QML_FILES "src/qml/TransportButton.qml"
     QML_FILES "src/qml/TransportGlow.qml"
     QML_FILES "src/qml/OrchestrionToolTip.qml"
+    QML_FILES "src/qml/OrchestrionMenu.qml"
+    QML_FILES "src/qml/OrchestrionMenuItem.qml"
+    QML_FILES "src/qml/OrchestrionMenuSeparator.qml"
 )
 
 qt_add_resources(RESOURCES resources.qrc)

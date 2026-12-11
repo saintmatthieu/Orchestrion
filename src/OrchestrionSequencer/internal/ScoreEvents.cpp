@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <set>
 
@@ -37,6 +38,10 @@ struct Onset
   std::set<int> trillPitches;
   int trillEnd = 0;
   bool rolled = false;
+  /** Struck as an ornament's notes after its first; as others. */
+  std::set<int> ornamentPitches, plainPitches;
+  /** Struck as graces ahead of their chord; as anything else. */
+  int aheadCount = 0, otherCount = 0;
 };
 
 /** Adds the onsets of `chord`, written out, to `onsets`. */
@@ -44,7 +49,10 @@ void AddOnsets(const IChord &chord, std::map<int, Onset> &onsets)
 {
   const std::vector<WrittenNote> notes = WriteOutOrnament(chord);
   const Tick begin = chord.GetBeginTick();
-  auto tick = begin.withRepeats;
+  // Graces before the beat, as the player plays them (not before the
+  // score's start).
+  auto tick =
+      std::max(0, begin.withRepeats - WrittenAnticipation(chord));
   auto onset = tick;
   for (size_t i = 0; i < notes.size(); ++i)
   {
@@ -57,6 +65,10 @@ void AddOnsets(const IChord &chord, std::map<int, Onset> &onsets)
       o.pitches.insert(notes[i].pitches.begin(), notes[i].pitches.end());
       o.writtenTick = begin.withoutRepeats + (onset - begin.withRepeats);
       o.rolled |= chord.GetRoll().has_value();
+      const bool ahead = onset < begin.withRepeats;
+      (i > 0 || ahead ? o.ornamentPitches : o.plainPitches)
+          .insert(notes[i].pitches.begin(), notes[i].pitches.end());
+      ++(ahead ? o.aheadCount : o.otherCount);
     }
     tick += notes[i].ticks;
     if (notes[i].trill)
@@ -106,12 +118,21 @@ std::vector<ScoreEvent> GetScoreEvents(const std::vector<const Staff *> &staves)
   std::vector<ScoreEvent> events;
   events.reserve(onsets.size());
   for (const auto &[tick, onset] : onsets)
+  {
+    std::vector<int> ornamentPitches;
+    std::set_difference(onset.ornamentPitches.begin(),
+                        onset.ornamentPitches.end(), onset.plainPitches.begin(),
+                        onset.plainPitches.end(),
+                        std::back_inserter(ornamentPitches));
     events.push_back({tick,
                       {onset.pitches.begin(), onset.pitches.end()},
                       onset.writtenTick,
                       {onset.trillPitches.begin(), onset.trillPitches.end()},
                       onset.trillEnd,
-                      onset.rolled});
+                      onset.rolled,
+                      std::move(ornamentPitches),
+                      onset.aheadCount > 0 && onset.otherCount == 0});
+  }
   SpreadTrills(events);
   return events;
 }

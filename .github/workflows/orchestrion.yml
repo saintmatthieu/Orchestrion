@@ -382,11 +382,37 @@ jobs:
 
   # Runs the testflow scripts (testflowscripts/) against the AppImage, and
   # renders each run's video: they show what the app looks like at this commit.
-  testflow_linux:
-    needs: build_linux
+  # Each testflow script rendered against the AppImage, in a job of its own,
+  # as a video; testflow_videos gathers the videos into one artifact, the
+  # website's.
+  testflow_discover:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    outputs:
+      scripts: ${{ steps.list.outputs.scripts }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: testflowscripts
+
+      - name: List the scripts
+        id: list
+        run: |
+          scripts=$(find testflowscripts -maxdepth 1 -name '*.js' -printf '%f\n' | sed 's/\.js$//' | sort | jq -R . | jq -cs .)
+          echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
+          echo "Scripts: $scripts"
+
+  testflow_linux:
+    needs: [build_linux, testflow_discover]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(needs.testflow_discover.outputs.scripts) }}
 
     steps:
       - name: Checkout
@@ -416,26 +442,115 @@ jobs:
           name: Orchestrion Linux
           path: ./app
 
-      - name: Run testflow scripts
+      - name: Render the script
+        env:
+          SCRIPT: ${{ matrix.script }}
         run: |
           APPIMAGE=$(find ./app -name '*.AppImage' -print -quit)
           chmod +x "$APPIMAGE"
           mkdir -p videos
-          rc=0
-          for script in testflowscripts/*.js; do
-            name=$(basename "$script" .js)
-            echo "::group::$name"
-            tools/run_testflow.sh "$APPIMAGE" "$script" --render "videos/$name.mp4" || { echo "::error::$name failed"; rc=1; }
-            echo "::endgroup::"
-          done
-          exit $rc
+          tools/run_testflow.sh "$APPIMAGE" "testflowscripts/$SCRIPT.js" --render "videos/$SCRIPT.mp4"
 
-      - name: Upload videos
+      - name: Upload the video
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Orchestrion testflow videos
+          name: Orchestrion testflow video ${{ matrix.script }}
           path: videos/
+          if-no-files-found: ignore
+
+  testflow_videos:
+    needs: testflow_linux
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Gather the videos
+        uses: actions/upload-artifact/merge@v4
+        with:
+          name: Orchestrion testflow videos
+          pattern: Orchestrion testflow video *
+          delete-merged: true
+
+  # How the pieces of testperformances/ play as performed, rendered again
+  # from the AppImage, each in a job of its own: a piece that plays otherwise
+  # than its committed reference fails its job, with the difference in the
+  # log, and its new reference uploaded (to commit if it is accepted).
+  performances_discover:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      pieces: ${{ steps.list.outputs.pieces }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: testperformances
+
+      - name: List the pieces
+        id: list
+        run: |
+          pieces=$(find testperformances -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | jq -R . | jq -cs .)
+          echo "pieces=$pieces" >> "$GITHUB_OUTPUT"
+          echo "Pieces: $pieces"
+
+  performances:
+    needs: [build_linux, performances_discover]
+    if: needs.performances_discover.outputs.pieces != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: ${{ fromJSON(needs.performances_discover.outputs.pieces) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            testflowscripts
+            testperformances
+            tools
+
+      - name: Install dependencies
+        # What the AppImage takes from the system. Rendered offline, without
+        # video: no display, no sound server, no encoder.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1 libglx0 libopengl0 libegl1 \
+            libx11-6 libx11-xcb1 libxcb1 libxcb-cursor0 libxkbcommon-x11-0 \
+            libxi6 \
+            libfontconfig1 libfreetype6 libasound2t64
+
+      - name: Download AppImage
+        uses: actions/download-artifact@v4
+        with:
+          name: Orchestrion Linux
+          path: ./app
+
+      - name: Render and compare
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: |
+          APPIMAGE=$(find ./app -name '*.AppImage' -print -quit)
+          chmod +x "$APPIMAGE"
+          rc=0
+          tools/performance_reference.sh "$APPIMAGE" "$PIECE" || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            git diff -- "testperformances/$PIECE"
+            echo "::error::$PIECE: its reference changed (rc $rc), see the diff above"
+          fi
+          exit $rc
+
+      - name: Upload the new reference
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orchestrion performance reference ${{ matrix.piece }}
+          path: testperformances/${{ matrix.piece }}/
           if-no-files-found: ignore
 
   release:
@@ -464,7 +579,7 @@ jobs:
   # The website, with the videos rendered from the released app: a release
   # updates it, a push to master doesn't.
   website:
-    needs: [release, testflow_linux]
+    needs: [release, testflow_linux, testflow_videos]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: read

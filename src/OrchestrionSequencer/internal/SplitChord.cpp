@@ -59,6 +59,8 @@ const Ornament *SplitChord::GetOrnament() const
 
 double SplitChord::GetNominalBpm() const { return m_chord->GetNominalBpm(); }
 
+double SplitChord::GetMarkedBpm() const { return m_chord->GetMarkedBpm(); }
+
 const mu::engraving::Chord *SplitChord::GetEngravingChord() const
 {
   return m_chord->GetEngravingChord();

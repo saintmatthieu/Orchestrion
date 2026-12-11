@@ -46,6 +46,7 @@ set(MODULE_SRC
     internal/TracingAudioDriver.cpp
     internal/TracingAudioDriver.h
     internal/OutputDevice.h
+    internal/AudioBlockClock.h
     internal/OrchestrionSynthesizerWrapper.cpp
     internal/OrchestrionSynthesizerWrapper.h
     internal/OrchestrionSynthesisConfiguration.cpp

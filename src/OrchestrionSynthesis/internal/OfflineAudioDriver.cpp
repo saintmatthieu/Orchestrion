@@ -106,6 +106,11 @@ void OfflineAudioDriver::scheduleNextBlock()
 
 void OfflineAudioDriver::renderBlock()
 {
+  offlineRendering.blockStart =
+      (m_start + nanoseconds{m_blocks * m_spec.output.samplesPerChannel *
+                             1000000000LL / m_spec.output.sampleRate})
+          .time_since_epoch()
+          .count();
   std::unique_lock lock{m_mutex};
   m_requested = true;
   m_done = false;

@@ -10,6 +10,8 @@ set(MODULE_TEST_SRC
   ${CMAKE_CURRENT_LIST_DIR}/../internal/RecordingTimeline.cpp
   ${CMAKE_CURRENT_LIST_DIR}/PerformanceAlignerTests.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../internal/PerformanceAligner.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/PerformancePlaybackTests.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/../internal/PerformancePlayback.cpp
   ${CMAKE_CURRENT_LIST_DIR}/PerformanceFollowerTests.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../internal/PerformanceFollower.cpp
   ${CMAKE_CURRENT_LIST_DIR}/ScoreEventsTests.cpp
@@ -20,6 +22,9 @@ set(MODULE_TEST_SRC
   ${CMAKE_CURRENT_LIST_DIR}/../internal/TiedVoices.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../internal/SplitChord.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../internal/VoiceBlank.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/VoiceSequencerTests.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/../internal/VoiceSequencer.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/../internal/ChordTransitionUtil.cpp
   ${CMAKE_CURRENT_LIST_DIR}/PlayThreadTests.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../internal/PlayThread.cpp
 )

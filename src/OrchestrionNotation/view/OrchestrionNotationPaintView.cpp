@@ -22,6 +22,8 @@
 #include "OrchestrionSequencer/IOrchestrionSequencer.h"
 #include "OrchestrionSequencer/IRest.h"
 #include <QApplication>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QImage>
 #include <QLinearGradient>
 #include <QMouseEvent>
@@ -47,6 +49,7 @@
 #include <engraving/rendering/paintoptions.h>
 #include <engraving/types/constants.h>
 #include <notation/imasternotation.h>
+#include <project/inotationproject.h>
 #include <notation/inotation.h>
 #include <notation/inotationelements.h>
 #include <notation/inotationinteraction.h>
@@ -1303,6 +1306,7 @@ void OrchestrionNotationPaintView::onMousePressed(
   if (button == Qt::RightButton)
   {
     m_contextMenuTarget = loopBoundariesController()->chordTicks(hitElement);
+    m_contextMenuNoteInfo = noteInformation(hitElement);
     emit contextMenuTargetChanged();
     emit contextMenuRequested(pos);
     return;
@@ -1367,6 +1371,80 @@ void OrchestrionNotationPaintView::onMouseReleased(Qt::MouseButton button)
 bool OrchestrionNotationPaintView::contextMenuHasTarget() const
 {
   return m_contextMenuTarget.has_value();
+}
+
+void OrchestrionNotationPaintView::contextMenuCopyNoteInfo()
+{
+  if (!m_contextMenuNoteInfo.isEmpty())
+    QGuiApplication::clipboard()->setText(m_contextMenuNoteInfo);
+}
+
+QString OrchestrionNotationPaintView::noteInformation(
+    const mu::engraving::EngravingItem *item) const
+{
+  const auto note = dynamic_cast<const mu::engraving::Note *>(item);
+  if (!note || !note->chord() || !note->chord()->measure())
+    return {};
+  const mu::engraving::Chord *const chord = note->chord();
+  const mu::engraving::Measure *const measure = chord->measure();
+  static const char *const names[] = {"C",  "C#", "D",  "D#", "E",  "F",
+                                      "F#", "G",  "G#", "A",  "A#", "B"};
+  const auto name = [](int pitch)
+  {
+    return QString("%1%2").arg(names[((pitch % 12) + 12) % 12]).arg(
+        pitch / 12 - 1);
+  };
+  const int pitch = note->pitch();
+  const double beat =
+      1.0 + double((chord->tick() - measure->tick()).ticks()) /
+                mu::engraving::Constants::DIVISION;
+
+  QStringList lines;
+  if (const auto project = projectSession()->project())
+    lines << project->path().toQString().section('/', -1);
+  lines << QString("Bar %1, beat %2, staff %3, voice %4: %5 (MIDI %6)")
+               .arg(measure->measureNumber() + 1)
+               .arg(beat, 0, 'g', 4)
+               .arg(chord->staffIdx() + 1)
+               .arg(chord->voice() + 1)
+               .arg(name(pitch))
+               .arg(pitch);
+
+  // Each time it is played (a repeat played again is another chord of the
+  // sequencer's).
+  const IOrchestrionSequencerPtr sequencer = orchestrion()->sequencer();
+  bool performance = false;
+  for (IMelodySegment *const segment : chordRegistry()->GetMelodySegments())
+  {
+    const IChord *const played = segment->AsChord();
+    if (!played || played->GetEngravingChord() != chord)
+      continue;
+    const int tick = played->GetBeginTick().withRepeats;
+    const auto how =
+        sequencer ? sequencer->HowPerformed(tick, pitch) : std::nullopt;
+    if (!how)
+      continue;
+    performance = true;
+    QString line = QString("At tick %1: ").arg(tick);
+    if (how->onsetMs)
+      line += QString("played as %1 at %2 s, velocity %3")
+                  .arg(name(how->pitch.value_or(pitch)))
+                  .arg(*how->onsetMs / 1000.0, 0, 'f', 3)
+                  .arg(std::lround(how->velocity.value_or(0.f) * 127.f));
+    else if (how->leftOut)
+      line += "its chord left out by the performer";
+    else
+      line += "not played";
+    if (how->strikeMs)
+      line += QString("; its chord struck at %1 s")
+                  .arg(*how->strikeMs / 1000.0, 0, 'f', 3);
+    else
+      line += "; its chord not struck as performed";
+    lines << line;
+  }
+  if (!performance)
+    lines << "No performance played";
+  return lines.join('\n');
 }
 
 void OrchestrionNotationPaintView::contextMenuSetLoopStart()

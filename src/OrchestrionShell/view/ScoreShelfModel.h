@@ -296,6 +296,8 @@ class ScoreShelfModel : public QObject,
   Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
   /** Whether a score is open (if not, the shelf can't be closed). */
   Q_PROPERTY(bool hasScore READ hasScore NOTIFY hasScoreChanged)
+  /** The open score's file; empty if none is open. */
+  Q_PROPERTY(QString currentPath READ currentPath NOTIFY hasScoreChanged)
   /**
    * The column the scores are sorted by: "title", "composer", "opus",
    * "difficulty" (the higher of the two levels), "rhythm", "notes" or "bars";
@@ -378,6 +380,8 @@ public:
   Q_INVOKABLE void revealFolder(const QString &path);
   /** Shows the score's file in the file manager. */
   Q_INVOKABLE void revealScore(const QString &path);
+  /** Puts the file's path on the clipboard, with the platform's separators. */
+  Q_INVOKABLE void copyPath(const QString &path);
   /**
    * The scores whose cards are in view, to be rendered before the others.
    */
@@ -402,6 +406,7 @@ public:
   bool active() const;
   void setActive(bool active);
   bool hasScore() const;
+  QString currentPath() const { return m_currentPath; }
   QString query() const;
   void setQuery(const QString &query);
   QString sortKey() const;

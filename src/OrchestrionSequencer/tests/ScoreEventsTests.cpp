@@ -64,6 +64,7 @@ public:
     return m_ornament ? &*m_ornament : nullptr;
   }
   double GetNominalBpm() const override { return 60.0; }
+  double GetMarkedBpm() const override { return 60.0; }
   std::optional<RollDirection> GetRoll() const override { return roll; }
   std::optional<RollDirection> roll;
   const mu::engraving::Chord *GetEngravingChord() const override
@@ -161,6 +162,33 @@ TEST(ScoreEventsTests, FigureIsWrittenOut)
     EXPECT_EQ(events[i].pitches, pitches[i]) << i;
   EXPECT_EQ(events[0].tick, 0);
   EXPECT_EQ(events[5].tick, half);
+}
+
+TEST(ScoreEventsTests, GracesComeAheadOfTheirChordAsPlayed)
+{
+  // Two 32nd graces before a half note, at 60 a minute: 250 ms, a quarter
+  // of 480 ticks being a second, ahead; as an appoggiatura, on the beat.
+  Ornament graces;
+  graces.gracesBefore = {{{63}, 60}, {{64}, 60}};
+  Ornament appoggiatura;
+  appoggiatura.gracesBefore = {{{64}, 240}};
+  appoggiatura.appoggiatura = true;
+  const Staff staff{
+      {0,
+       {std::make_shared<FakeChord>(0, quarter, std::vector<int>{60}),
+        std::make_shared<FakeChord>(quarter, bar, std::vector<int>{65},
+                                    graces),
+        std::make_shared<FakeChord>(bar, 2 * bar, std::vector<int>{65},
+                                    appoggiatura)}}};
+
+  const auto events = GetScoreEvents({&staff});
+
+  EXPECT_EQ(Ticks(events), (std::vector<int>{0, quarter - 120, quarter - 60,
+                                             quarter, bar, bar + 240}));
+  const std::vector<bool> ahead{false, true, true, false, false, false};
+  for (size_t i = 0; i < events.size() && i < ahead.size(); ++i)
+    EXPECT_EQ(events[i].ahead, ahead[i]) << i;
+  EXPECT_EQ(events[1].ornamentPitches, std::vector<int>{63});
 }
 
 TEST(ScoreEventsTests, TrillIsOneEvent)

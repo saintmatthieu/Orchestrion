@@ -96,6 +96,14 @@ public:
   const RecordingBeat *NextPlayed(int tick) const;
 
   /**
+   * Whether the recording leaves out the score at `tick` (with repeats): a
+   * repeat it doesn't play, between two parts it plays, or past its end
+   * (from the bars), another pass of something it played. Not what comes
+   * before it starts.
+   */
+  bool Skips(int tick) const;
+
+  /**
    * How fast the recording plays the score at `tick`, in seconds per tick:
    * between the beats around it; where it doesn't play it (a repeat it
    * skips, before its start, past its end), as it plays another pass of the

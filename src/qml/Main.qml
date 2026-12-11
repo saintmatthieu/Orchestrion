@@ -413,23 +413,29 @@ ApplicationWindow {
                     loopContextMenu.popup(position.x, position.y)
                 }
 
-                Menu {
+                OrchestrionMenu {
                     id: loopContextMenu
 
-                    MenuItem {
-                        text: "Set loop start (I)"
+                    OrchestrionMenuItem {
+                        text: qsTr("Set loop start (I)")
                         enabled: notationPaintView.contextMenuHasTarget
                         onTriggered: notationPaintView.contextMenuSetLoopStart()
                     }
-                    MenuItem {
-                        text: "Set loop end (O)"
+                    OrchestrionMenuItem {
+                        text: qsTr("Set loop end (O)")
                         enabled: notationPaintView.contextMenuHasTarget
                         onTriggered: notationPaintView.contextMenuSetLoopEnd()
                     }
-                    MenuSeparator { }
-                    MenuItem {
-                        text: "Clear loop"
+                    OrchestrionMenuSeparator { }
+                    OrchestrionMenuItem {
+                        text: qsTr("Clear loop")
                         onTriggered: notationPaintView.clearLoop()
+                    }
+                    OrchestrionMenuSeparator { }
+                    OrchestrionMenuItem {
+                        text: qsTr("Copy note information")
+                        enabled: notationPaintView.contextMenuHasNote
+                        onTriggered: notationPaintView.contextMenuCopyNoteInfo()
                     }
                 }
 
@@ -568,6 +574,22 @@ ApplicationWindow {
                         titleHintShown: notationPaintView.controlsVisible
                                         || nextBand.atEnd && !scoreShelfHint.shelfKnown
                         onTitleClicked: scoreShelf.open()
+                        onTitleContextMenuRequested: function(x, y) {
+                            if (scoreShelfModel.currentPath !== "")
+                                titleMenu.popup(topOrnament, x, y)
+                        }
+                        // The open score's file.
+                        OrchestrionMenu {
+                            id: titleMenu
+                            OrchestrionMenuItem {
+                                text: qsTr("Show in folder")
+                                onTriggered: scoreShelfModel.revealScore(scoreShelfModel.currentPath)
+                            }
+                            OrchestrionMenuItem {
+                                text: qsTr("Copy path")
+                                onTriggered: scoreShelfModel.copyPath(scoreShelfModel.currentPath)
+                            }
+                        }
                     }
 
                     // While a recording of the score is watched: room for

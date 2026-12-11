@@ -273,4 +273,49 @@ IOrchestrionSequencer::KeyRole SequencerProxy::RoleOfKey(int pitch) const
       OrchestrionSequencer::Modes{staffModes()->mode(0), staffModes()->mode(1)},
       pitch);
 }
+
+std::shared_ptr<const RecordingTimeline>
+SequencerProxy::PlayPerformance(Performance performance)
+{
+  std::vector<PerformedNote> &notes = performance.notes;
+  // On the main thread: the score's events don't change.
+  PerformancePlayback playback;
+  if (!notes.empty())
+  {
+    std::sort(notes.begin(), notes.end(),
+              [](const PerformedNote &a, const PerformedNote &b)
+              { return a.onsetMs < b.onsetMs; });
+    const std::vector<ScoreEvent> &events = m_sequencer->ScoreEvents();
+    // The tempo marked, which the recording may be near; not what the
+    // multiplier makes of it, which is how fast the recording is replayed.
+    const double multiplier = tempoMultiplier()->multiplier();
+    playback = MakePerformancePlayback(
+        events, notes,
+        AlignPerformance(events, notes,
+                         m_sequencer->NominalTicksPerMs() /
+                             (multiplier > 0.0 ? multiplier : 1.0)),
+        performance.pedal);
+  }
+  m_performed = playback.performed;
+  Post([performed = playback.performed](OrchestrionSequencer &sequencer)
+       { sequencer.SetPerformed(performed); });
+  return playback.timeline;
+}
+
+std::optional<IOrchestrionSequencer::PerformedNoteInfo>
+SequencerProxy::HowPerformed(int tick, int pitch) const
+{
+  if (!m_performed)
+    return std::nullopt;
+  PerformedNoteInfo info;
+  info.onsetMs = m_performed->Onset(tick, pitch);
+  if (info.onsetMs)
+  {
+    info.pitch = m_performed->PlayedPitch(tick, pitch);
+    info.velocity = m_performed->Velocity(tick, pitch);
+  }
+  info.strikeMs = m_performed->StrikeMs(tick);
+  info.leftOut = m_performed->LeftOut(tick);
+  return info;
+}
 } // namespace dgk

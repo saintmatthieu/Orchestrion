@@ -34,6 +34,8 @@ struct TimedOrnamentStep
   std::vector<int> pitches;
   /** Zero: held until the gesture that leaves the chord. */
   std::chrono::microseconds duration{0};
+  /** How loud, relative to the strike. */
+  float gain = 1.f;
 };
 
 /**
@@ -113,10 +115,18 @@ std::vector<WrittenNote> WriteOutOrnament(const Ornament &ornament,
                                           int nominalTicks, double ticksPerMs);
 
 /**
- * The ornament of `chord`, if any, written out at the score's tempo (see
- * above); a chord with nothing to write out is one note.
+ * The ornament of `chord`, if any, written out at the score's tempo as marked
+ * (see above, IChord::GetMarkedBpm); a chord with nothing to write out is one
+ * note.
  */
 std::vector<WrittenNote> WriteOutOrnament(const IChord &chord);
+
+/**
+ * How far ahead of `chord` its ornament written out (see above) begins, in
+ * ticks: its graces before it, played ahead of the beat (see
+ * OrnamentSchedule::anticipation), not an appoggiatura's.
+ */
+int WrittenAnticipation(const IChord &chord);
 
 /**
  * The time between the notes of a rolled chord (an arpeggio), in ticks: a

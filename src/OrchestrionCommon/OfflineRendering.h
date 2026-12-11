@@ -18,6 +18,7 @@
  */
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <string>
 
@@ -43,6 +44,12 @@ struct OfflineRendering
   std::chrono::steady_clock::time_point audioStart;
   int sampleRate = 0;
   int channelCount = 0;
+  /**
+   * When the block being rendered starts, on the main thread's clock (time
+   * since its epoch): the audio's own clock, for the engine's thread, whose
+   * clock isn't that one.
+   */
+  std::atomic<std::chrono::steady_clock::duration::rep> blockStart{0};
 };
 
 inline OfflineRendering offlineRendering;

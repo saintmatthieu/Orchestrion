@@ -26,6 +26,8 @@ set(MODULE_SRC
     internal/Orchestrion.cpp
     internal/Orchestrion.h
     internal/OrchestrionSequencer.cpp
+    internal/PlayedLog.cpp
+    internal/PlayedLog.h
     internal/OrchestrionSequencer.h
     internal/OrchestrionSequencerConfiguration.cpp
     internal/OrchestrionSequencerConfiguration.h
@@ -40,6 +42,9 @@ set(MODULE_SRC
     internal/RecordingTimeline.cpp
     internal/PerformanceAligner.cpp
     internal/PerformanceAligner.h
+    internal/PerformancePlayback.cpp
+    internal/PerformancePlayback.h
+    Performance.h
     internal/PerformanceFollower.cpp
     internal/PerformanceFollower.h
     internal/PlayThread.cpp

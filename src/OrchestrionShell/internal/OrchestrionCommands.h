@@ -25,6 +25,7 @@
 #include "OrchestrionCommon/OrchestrionIoc.h"
 #include "OrchestrionSequencer/IOrchestrion.h"
 #include "OrchestrionSequencer/IStaffModes.h"
+#include "OrchestrionShell/IRollsLibrary.h"
 #include "OrchestrionShell/ITutorials.h"
 #include "OrchestrionSynthesis/IOutputLatency.h"
 
@@ -81,6 +82,7 @@ class OrchestrionCommands : public muse::rcommand::IModuleCommandsState,
   dgk::Inject<IMidiDeviceService> midiDeviceService{this};
   dgk::Inject<ITutorials> tutorials{this};
   dgk::Inject<IOutputLatency> outputLatency{this};
+  dgk::Inject<IRollsLibrary> rollsLibrary{this};
 
 public:
   OrchestrionCommands(std::shared_ptr<DemoCursor> demoCursor,
