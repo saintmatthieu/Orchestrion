@@ -26,6 +26,7 @@
 #include "OrchestrionNotation/IOrchestrionNotationInteractionProcessor.h"
 #include "PositionEstimation/PositionTracker.h"
 #include "internal/OrchestrionSequencer.h"
+#include "internal/PerformancePlayback.h"
 #include "internal/PlayThread.h"
 
 #include <QObject>
@@ -87,6 +88,8 @@ public:
   KeyRole RoleOfKey(int pitch) const override;
   std::shared_ptr<const RecordingTimeline>
   PlayPerformance(Performance performance) override;
+  std::optional<PerformedNoteInfo> HowPerformed(int tick,
+                                                int pitch) const override;
 
 private:
   /** Runs `task` on the sequencer, on the play thread. */
@@ -125,5 +128,7 @@ private:
   muse::async::Channel<int, JumpReason> m_aboutToJumpPosition;
   muse::async::Channel<EventVariant> m_mainThreadOutputEvent;
   muse::async::Channel<IGestureInput::Gesture> m_gestures;
+  /** The performance played, as the sequencer has it: main thread's. */
+  std::shared_ptr<const PerformedScore> m_performed;
 };
 } // namespace dgk

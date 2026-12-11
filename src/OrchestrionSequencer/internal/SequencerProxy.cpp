@@ -296,8 +296,26 @@ SequencerProxy::PlayPerformance(Performance performance)
                              (multiplier > 0.0 ? multiplier : 1.0)),
         performance.pedal);
   }
+  m_performed = playback.performed;
   Post([performed = playback.performed](OrchestrionSequencer &sequencer)
        { sequencer.SetPerformed(performed); });
   return playback.timeline;
+}
+
+std::optional<IOrchestrionSequencer::PerformedNoteInfo>
+SequencerProxy::HowPerformed(int tick, int pitch) const
+{
+  if (!m_performed)
+    return std::nullopt;
+  PerformedNoteInfo info;
+  info.onsetMs = m_performed->Onset(tick, pitch);
+  if (info.onsetMs)
+  {
+    info.pitch = m_performed->PlayedPitch(tick, pitch);
+    info.velocity = m_performed->Velocity(tick, pitch);
+  }
+  info.strikeMs = m_performed->StrikeMs(tick);
+  info.leftOut = m_performed->LeftOut(tick);
+  return info;
 }
 } // namespace dgk

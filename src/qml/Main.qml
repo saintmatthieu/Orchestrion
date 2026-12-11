@@ -431,6 +431,12 @@ ApplicationWindow {
                         text: qsTr("Clear loop")
                         onTriggered: notationPaintView.clearLoop()
                     }
+                    OrchestrionMenuSeparator { }
+                    OrchestrionMenuItem {
+                        text: qsTr("Copy note information")
+                        enabled: notationPaintView.contextMenuHasNote
+                        onTriggered: notationPaintView.contextMenuCopyNoteInfo()
+                    }
                 }
 
                 Timer {

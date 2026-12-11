@@ -101,6 +101,9 @@ class OrchestrionNotationPaintView : public mu::notation::NotationPaintView,
   // start/end" context-menu items.
   Q_PROPERTY(bool contextMenuHasTarget READ contextMenuHasTarget NOTIFY
                  contextMenuTargetChanged)
+  /** Whether the last right-click hit a note: its information to copy. */
+  Q_PROPERTY(bool contextMenuHasNote READ contextMenuHasNote NOTIFY
+                 contextMenuTargetChanged)
   // Real-time tempo-model visualization (shown beneath the score, toggled from
   // the Advanced menu). The model is fed by the follower; the flag mirrors the
   // persisted config setting.
@@ -272,6 +275,12 @@ public:
   void setRollerOverhang(double overhang);
 
   bool contextMenuHasTarget() const;
+  bool contextMenuHasNote() const { return !m_contextMenuNoteInfo.isEmpty(); }
+  /**
+   * The note right-clicked, to the clipboard: where it is, and how the
+   * performance played it, if one is played.
+   */
+  Q_INVOKABLE void contextMenuCopyNoteInfo();
   Q_INVOKABLE void contextMenuSetLoopStart();
   Q_INVOKABLE void contextMenuSetLoopEnd();
   Q_INVOKABLE void clearLoop();
@@ -813,6 +822,10 @@ private:
 
   // Chord under the last right-click, acted on by the context-menu items.
   std::optional<ILoopBoundariesController::ChordTicks> m_contextMenuTarget;
+  /** What contextMenuCopyNoteInfo copies, told as the menu opens. */
+  QString m_contextMenuNoteInfo;
+  /** The information of a note, as copied; empty if not a note. */
+  QString noteInformation(const mu::engraving::EngravingItem *) const;
 
   // The loop-boundary flag being dragged, if any. While set, mouse events are
   // filtered away from the base view so it doesn't pan or select alongside.
